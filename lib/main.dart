@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 void main() {
@@ -15,9 +14,11 @@ class MyApp extends StatelessWidget {
       title: 'Your Choices',
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF8F8F8),
+        scaffoldBackgroundColor: const Color(0xFF121212),
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFFD4AF37),
+          brightness: Brightness.dark,
+          primary: const Color(0xFFD4AF37),
         ),
       ),
       home: const MyHomePage(),
@@ -36,6 +37,10 @@ class _MyHomePageState extends State<MyHomePage> {
   int _selectedIndex = 0;
   int _cartCount = 0;
 
+  static const Color gold = Color(0xFFD4AF37);
+  static const Color black = Colors.black;
+  static const Color white = Colors.white;
+
   final List<String> categories = [
     'Electronics',
     'Fashion',
@@ -45,7 +50,7 @@ class _MyHomePageState extends State<MyHomePage> {
     'Home & Living',
   ];
 
-  final List<Map<String, dynamic>> products = [
+  final List> products = [
     {
       'name': 'Wireless Earbuds',
       'price': '৳ 1,250',
@@ -53,93 +58,107 @@ class _MyHomePageState extends State<MyHomePage> {
     },
     {
       'name': 'Smart Watch',
-      'price': '৳ 1,850',
+      'price': '৳ 1.850',
       'icon': Icons.watch,
     },
     {
-      'name': 'Mobile Accessories',
+      'name': 'Mobile Charger',
       'price': '৳ 650',
-      'icon': Icons.phone_android,
+      'icon': Icons.bolt,
     },
     {
-      'name': 'Beauty Products',
-      'price': '৳ 950',
-      'icon': Icons.spa,
+      'name': 'Sun Glasses',
+      'price': '৳ 800',
+      'icon': Icons.remove_red_eye,
     },
   ];
 
+  void _onItemTapped(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
+
+  void _addToCart() {
+    setState(() {
+      _cartCount++;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Added to cart!'),
+        duration: Duration(seconds: 1),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final List<Widget> pages = [
+      homePage(context),
+      cartPage(),
+      accountPage(),
+    ];
+
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF111111),
-        foregroundColor: Colors.white,
         title: const Text(
           'Your Choices',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Color(0xFFD4AF37),
-          ),
+          style: TextStyle(color: gold, fontWeight: FontWeight.bold),
         ),
+        backgroundColor: black,
+        elevation: 0,
         actions: [
-          Stack(
-            children: [
-              IconButton(
-                onPressed: () {
-                  setState(() {
-                    _selectedIndex = 2;
-                  });
-                },
-                icon: const Icon(Icons.shopping_cart_outlined),
-              ),
-              if (_cartCount > 0)
-                Positioned(
-                  right: 5,
-                  top: 5,
-                  child: CircleAvatar(
-                    radius: 9,
-                    backgroundColor: Colors.red,
-                    child: Text(
-                      '$_cartCount',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
+          IconButton(
+            icon: Stack(
+              children: [
+                const Icon(Icons.shopping_cart, color: white),
+                if (_cartCount > 0)
+                  Positioned(
+                    right: 0,
+                    child: Container(
+                      padding: const EdgeInsets.all(1),
+                      decoration: BoxDecoration(
+                        color: Colors.red,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      constraints: const BoxConstraints(
+                        minWidth: 12,
+                        minHeight: 12,
+                      ),
+                      child: Text(
+                        '$_cartCount',
+                        style: const TextStyle(
+                          color: white,
+                          fontSize: 8,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
                     ),
-                  ),
-                ),
-            ],
-          ),
+                  )
+              ],
+            ),
+            onPressed: () => _onItemTapped(1),
+          )
         ],
       ),
-
-      body: _buildPage(),
-
+      body: pages[_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        selectedItemColor: const Color(0xFFD4AF37),
+        backgroundColor: black,
+        selectedItemColor: gold,
         unselectedItemColor: Colors.grey,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        items: const [
+        currentIndex: _selectedIndex;
+        onTap: _onItemTapped,
+        items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
+            icon: Icon(Icons.home),
             label: 'Home',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.category_outlined),
-            label: 'Categories',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.shopping_cart_outlined),
+            icon: Icon(Icons.shopping_cart),
             label: 'Cart',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
+            icon: Icon(Icons.person),
             label: 'Account',
           ),
         ],
@@ -147,202 +166,79 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  Widget _buildPage() {
-    switch (_selectedIndex) {
-      case 1:
-        return _buildCategoriesPage();
-      case 2:
-        return _buildCartPage();
-      case 3:
-        return _buildAccountPage();
-      default:
-        return _buildHomePage();
-    }
-  }
-
-  Widget _buildHomePage() {
+  Widget homePage(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(
-            decoration: InputDecoration(
-              hintText: 'Search your products...',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFF111111),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'YOUR CHOICES',
-                  style: TextStyle(
-                    color: Color(0xFFD4AF37),
-                    fontSize: 23,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                SizedBox(height: 10),
-                Text(
-                  'Discover Quality Products',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                SizedBox(height: 5),
-                Text(
-                  'Shop your favourite products at affordable prices.',
-                  style: TextStyle(color: Colors.white70),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 25),
-
-          const Text(
-            'Categories',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
+          sectionTitle('Categories'),
+          const SizedBox(height: 10),
           SizedBox(
-            height: 105,
+            height: 50,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: categories.length,
               itemBuilder: (context, index) {
                 return Container(
-                  width: 115,
-                  margin: const EdgeInsets.only(right: 10),
-                  padding: const EdgeInsets.all(10),
+                  margin: const EdgeInsets.only(right: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
+                    color: gold.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: gold),
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.category_outlined,
-                        color: Color(0xFFD4AF37),
-                        size: 28,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        categories[index],
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                    ],
+                  child: Center(
+                    child: Text(
+                      categories[index],
+                      style: const TextStyle(color: white, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 );
               },
             ),
           ),
-
-          const SizedBox(height: 25),
-
-          const Text(
-            'Featured Products',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
+          const SizedBox(height: 20),
+          sectionTitle('Popular Products'),
+          const SizedBox(height: 10),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: products.length,
-            gridDelegate:
-                const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
-              childAspectRatio: 0.78,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
+              childAspectRatio: 0.8,
             ),
+            itemCount: products.length,
             itemBuilder: (context, index) {
               final product = products[index];
-
               return Container(
-                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Colors.grey[900],
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Expanded(
-                      child: Center(
-                        child: Icon(
-                          product['icon'],
-                          size: 65,
-                          color: const Color(0xFFD4AF37),
-                        ),
-                      ),
-                    ),
+                    Icon(product['icon'], size: 50, color: gold),
+                    const SizedBox(height: 10),
                     Text(
                       product['name'],
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(color: white, fontWeight: FontWeight.bold),
+                      textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 5),
                     Text(
                       product['price'],
-                      style: const TextStyle(
-                        color: Color(0xFFB38B20),
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(color: gold, fontSize: 16),
                     ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF111111),
-                          foregroundColor: const Color(0xFFD4AF37),
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            _cartCount++;
-                          });
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Added to cart'),
-                            ),
-                          );
-                        },
-                        child: const Text('Add to Cart'),
-                      ),
-                    ),
+                    const SizedBox(height: 10),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: gold),
+                      onPressed: _addToCart,
+                      child: const Text('Add to Cart', style: TextStyle(color: black)),
+                    )
                   ],
                 ),
               );
@@ -353,86 +249,83 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  Widget _buildCategoriesPage() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text(
-          'All Categories',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 15),
-        ...categories.map(
-          (category) => Card(
-            color: Colors.white,
-            child: ListTile(
-              leading: const Icon(
-                Icons.category,
-                color: Color(0xFFD4AF37),
-              ),
-              title: Text(category),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCartPage() {
+  Widget cartPage() {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Icon(
             Icons.shopping_cart_outlined,
-            size: 75,
-            color: Color(0xFFD4AF37),
+            size: 80,
+            color: gold,
           ),
           const SizedBox(height: 15),
           const Text(
             'Your Shopping Cart',
             style: TextStyle(
+              color: white,
               fontSize: 22,
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 10),
-          Text('Items added: $_cartCount'),
+          Text(
+            '$_cartCount items added',
+            style: const TextStyle(
+              color: Colors.white70,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildAccountPage() {
+  Widget accountPage() {
     return const Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           CircleAvatar(
-            radius: 40,
-            backgroundColor: Color(0xFFD4AF37),
+            radius: 45,
+            backgroundColor: gold,
             child: Icon(
               Icons.person,
-              size: 45,
-              color: Colors.black,
+              size: 50,
+              color: black,
             ),
           ),
-          SizedBox(height: 15),
-          Text(
-            'My Account',
+          const SizedBox(height: 15),
+          const Text(
+            'Welcome to Your Choices',
             style: TextStyle(
-              fontSize: 22,
+              color: white,
+              fontSize: 20,
               fontWeight: FontWeight.bold,
             ),
           ),
-          SizedBox(height: 8),
-          Text('Login and account features will be added later.'),
+          const SizedBox(height: 8),
+          const Text(
+            'Your Account',
+            style: TextStyle(
+              color: Colors.white70,
+            ),
+          ),
         ],
       ),
     );
   }
+
+  Widget sectionTitle(String title) {
+    return Text(
+      title,
+      style: const TextStyle(
+        color: white,
+        fontSize: 21,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
 }
+```
+
+কোডটি কপি করে গিটহাবে পেস্ট করার পর নিচে সবুজ 'Commit changes' বোতামে ক্লিক করতে ভুলবেন না।
