@@ -1,4 +1,3 @@
-
 name: Create and Build Your Choices
 
 on:
@@ -10,7 +9,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,33 +24,11 @@ jobs:
         with:
           channel: stable
 
-      - name: Create fresh Flutter project
-        run: |
-          flutter create --platforms=android --project-name your_choices /tmp/your_choices
-          cp -a /tmp/your_choices/. .
-
-      - name: Verify Android files
-        run: |
-          test -f pubspec.yaml
-          test -f lib/main.dart
-          test -f android/app/build.gradle || test -f android/app/build.gradle.kts
-          echo "Android project created successfully!"
-
       - name: Install dependencies
         run: flutter pub get
 
       - name: Build APK
         run: flutter build apk --release
-
-      - name: Save project files to GitHub
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .
-          if ! git diff --cached --quiet; then
-            git commit -m "Create fresh Flutter Android project"
-            git push
-          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
