@@ -58,7 +58,7 @@ class _MyHomePageState extends State<MyHomePage> {
     },
     {
       'name': 'Smart Watch',
-      'price': '৳ 1.850',
+      'price': '৳ 1,850',
       'icon': Icons.watch,
     },
     {
@@ -146,7 +146,7 @@ class _MyHomePageState extends State<MyHomePage> {
         backgroundColor: black,
         selectedItemColor: gold,
         unselectedItemColor: Colors.grey,
-        currentIndex: _selectedIndex;
+        currentIndex: _selectedIndex,
         onTap: _onItemTapped,
         items: const <BottomNavigationBarItem>[
           BottomNavigationBarItem(
@@ -326,6 +326,3 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 }
-```
-
-কোডটি কপি করে গিটহাবে পেস্ট করার পর নিচে সবুজ 'Commit changes' বোতামে ক্লিক করতে ভুলবেন না।
