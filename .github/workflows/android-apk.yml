@@ -10,6 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,6 +28,32 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Increase App Version
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          path = Path("pubspec.yaml")
+          content = path.read_text()
+          match = re.search(r'^version:\s*(\d+)\.(\d+)\.(\d+)\+(\d+)', content, re.M)
+
+          if not match:
+              raise SystemExit("Version format not found in pubspec.yaml")
+
+          major, minor, patch, build = map(int, match.groups())
+          new_version = f"{major}.{minor}.{patch}+{build + 1}"
+          content = re.sub(
+              r'^version:.*$',
+              f'version: {new_version}',
+              content,
+              count=1,
+              flags=re.M
+          )
+          path.write_text(content)
+          print(f"New app version: {new_version}")
+          PY
 
       - name: Generate App Icon
         run: dart run flutter_launcher_icons
