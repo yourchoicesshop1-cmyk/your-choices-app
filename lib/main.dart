@@ -1,17 +1,28 @@
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const black = Color(0xFF090909);
 const panel = Color(0xFF171717);
 const gold = Color(0xFFD4AF37);
 const lightGold = Color(0xFFF4D675);
-const cream = Color(0xFFFFF8E7);
+const white = Colors.white;
 
-void main() {
+const shopEmail = 'yourchoices.shop1@gmail.com';
+const shopPhone = '+966542433967';
+const shopWhatsApp = '01906359783';
+const shopAddress = 'Mohipal, Feni-3900, Bangladesh';
+
+final ValueNotifier<bool> isBangla = ValueNotifier<bool>(true);
+
+String tr(String bn, String en) => isBangla.value ? bn : en;
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  isBangla.value = prefs.getBool('isBangla') ?? true;
   runApp(const YourChoicesApp());
 }
-
-// ================= MODELS =================
 
 class Product {
   final int id;
@@ -34,20 +45,102 @@ class Product {
   });
 }
 
+const products = <Product>[
+  Product(
+    id: 1,
+    name: 'Premium Smart Watch',
+    category: 'Watches',
+    price: 1850,
+    oldPrice: 2400,
+    image: '⌚',
+    description: 'প্রিমিয়াম ডিজাইনের স্মার্ট ওয়াচ।',
+    variations: ['Black', 'Gold', 'Silver'],
+  ),
+  Product(
+    id: 2,
+    name: 'Wireless Bluetooth Earbuds',
+    category: 'Electronics',
+    price: 1250,
+    oldPrice: 1650,
+    image: '🎧',
+    description: 'পরিষ্কার সাউন্ড ও আরামদায়ক ওয়্যারলেস ইয়ারবাডস।',
+    variations: ['White', 'Black'],
+  ),
+  Product(
+    id: 3,
+    name: 'Luxury Handbag',
+    category: 'Fashion',
+    price: 2200,
+    oldPrice: 2800,
+    image: '👜',
+    description: 'প্রতিদিনের ব্যবহার ও বিশেষ অনুষ্ঠানের জন্য সুন্দর ব্যাগ।',
+    variations: ['Black', 'Brown', 'Cream'],
+  ),
+  Product(
+    id: 4,
+    name: 'Skin Care Beauty Set',
+    category: 'Beauty',
+    price: 1550,
+    oldPrice: 1900,
+    image: '🧴',
+    description: 'আপনার প্রতিদিনের স্কিন কেয়ারের জন্য বিউটি সেট।',
+    variations: ['Set A', 'Set B'],
+  ),
+  Product(
+    id: 5,
+    name: 'Fast Charging Adapter',
+    category: 'Electronics',
+    price: 650,
+    oldPrice: 850,
+    image: '🔌',
+    description: 'কমপ্যাক্ট ফাস্ট চার্জিং অ্যাডাপ্টার।',
+    variations: ['White', 'Black'],
+  ),
+  Product(
+    id: 6,
+    name: 'Classic Sunglasses',
+    category: 'Fashion',
+    price: 950,
+    oldPrice: 1250,
+    image: '🕶️',
+    description: 'ক্লাসিক ও আধুনিক ডিজাইনের সানগ্লাস।',
+    variations: ['Black', 'Brown'],
+  ),
+  Product(
+    id: 7,
+    name: 'Wireless Headphones',
+    category: 'Electronics',
+    price: 1750,
+    oldPrice: 2200,
+    image: '🎧',
+    description: 'মিউজিক ও কলের জন্য ওয়্যারলেস হেডফোন।',
+    variations: ['Black', 'Blue'],
+  ),
+  Product(
+    id: 8,
+    name: 'Elegant Ladies Watch',
+    category: 'Watches',
+    price: 1450,
+    oldPrice: 1850,
+    image: '⌚',
+    description: 'এলিগেন্ট ও প্রিমিয়াম লেডিস ওয়াচ।',
+    variations: ['Gold', 'Silver'],
+  ),
+];
+
 class CartItem {
   final Product product;
   final String variation;
   int quantity;
 
   CartItem(this.product, this.variation, this.quantity);
+
+  CartItem copy() => CartItem(product, variation, quantity);
 }
 
 class ShopOrder {
-  final String id;
-  final String date;
-  final String address;
-  final String status;
-  final double total;
+  final String id, date, address, status, payment, note;
+  final double total, delivery;
   final List<String> items;
 
   ShopOrder({
@@ -55,255 +148,77 @@ class ShopOrder {
     required this.date,
     required this.address,
     required this.status,
+    required this.payment,
     required this.total,
+    required this.delivery,
+    required this.note,
     required this.items,
   });
 }
 
-const products = <Product>[
-  Product(
-    id: 1,
-    name: 'Premium Smart Watch',
-    category: 'Watches',
-    image: '⌚',
-    price: 1850,
-    oldPrice: 2400,
-    description: 'Premium smart watch with stylish design and useful features.',
-    variations: ['Black', 'Gold', 'Silver'],
-  ),
-  Product(
-    id: 2,
-    name: 'Wireless Bluetooth Earbuds',
-    category: 'Electronics',
-    image: '🎧',
-    price: 1250,
-    oldPrice: 1650,
-    description: 'Comfortable wireless earbuds with clear sound.',
-    variations: ['White', 'Black'],
-  ),
-  Product(
-    id: 3,
-    name: 'Luxury Handbag',
-    category: 'Fashion',
-    image: '👜',
-    price: 2200,
-    oldPrice: 2800,
-    description: 'Elegant handbag for everyday and special occasions.',
-    variations: ['Black', 'Brown', 'Cream'],
-  ),
-  Product(
-    id: 4,
-    name: 'Skin Care Beauty Set',
-    category: 'Beauty',
-    image: '🧴',
-    price: 1550,
-    oldPrice: 1900,
-    description: 'A beautiful skincare set for your daily routine.',
-    variations: ['Set A', 'Set B'],
-  ),
-  Product(
-    id: 5,
-    name: 'Fast Charging Adapter',
-    category: 'Electronics',
-    image: '🔌',
-    price: 650,
-    oldPrice: 850,
-    description: 'Compact fast charging adapter.',
-    variations: ['White', 'Black'],
-  ),
-  Product(
-    id: 6,
-    name: 'Classic Sunglasses',
-    category: 'Fashion',
-    image: '🕶️',
-    price: 950,
-    oldPrice: 1250,
-    description: 'Classic sunglasses with a modern look.',
-    variations: ['Black', 'Brown'],
-  ),
-  Product(
-    id: 7,
-    name: 'Wireless Headphones',
-    category: 'Electronics',
-    image: '🎧',
-    price: 1750,
-    oldPrice: 2200,
-    description: 'Wireless headphones for music and calls.',
-    variations: ['Black', 'Blue'],
-  ),
-  Product(
-    id: 8,
-    name: 'Elegant Ladies Watch',
-    category: 'Watches',
-    image: '⌚',
-    price: 1450,
-    oldPrice: 1850,
-    description: 'Elegant watch with a premium appearance.',
-    variations: ['Gold', 'Silver'],
-  ),
-];
-
-// ================= DEMO ACCOUNTS =================
-
 class DemoAccount {
   final String name, email, mobile, password;
 
-  DemoAccount({
-    required this.name,
-    required this.email,
-    required this.mobile,
-    required this.password,
-  });
+  DemoAccount(this.name, this.email, this.mobile, this.password);
 }
 
 class DemoAccounts {
   static final Map<String, DemoAccount> accounts = {};
 
-  static bool exists(String email) =>
-      accounts.containsKey(email.trim().toLowerCase());
-
-  static void register(DemoAccount account) {
-    accounts[account.email.trim().toLowerCase()] = account;
-  }
-
   static DemoAccount? login(String email, String password) {
     final account = accounts[email.trim().toLowerCase()];
-    if (account == null || account.password != password) return null;
-    return account;
+    if (account != null && account.password == password) {
+      return account;
+    }
+    return null;
   }
 }
 
-// ================= COMMON UI =================
-
-Widget appInput(
-  TextEditingController controller,
-  String label,
-  IconData icon, {
-  bool obscure = false,
-  Widget? suffix,
-}) {
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 13),
-    child: TextField(
-      controller: controller,
-      obscureText: obscure,
-      style: const TextStyle(color: cream),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: lightGold),
-        prefixIcon: Icon(icon, color: gold),
-        suffixIcon: suffix,
-        filled: true,
-        fillColor: black,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: gold),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: gold.withOpacity(.45)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: const BorderSide(color: lightGold, width: 1.5),
-        ),
-      ),
-    ),
-  );
-}
-
-Widget goldButton(
-  String text,
-  VoidCallback onPressed, {
-  bool expanded = true,
-  IconData? icon,
-}) {
-  final button = ElevatedButton(
-    onPressed: onPressed,
-    style: ElevatedButton.styleFrom(
-      backgroundColor: gold,
-      foregroundColor: black,
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 18),
-          const SizedBox(width: 6),
-        ],
-        Flexible(
-          child: Text(
-            text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-
-  return expanded ? SizedBox(width: double.infinity, child: button) : button;
-}
-
-Widget sectionTitle(String title, {String? subtitle}) {
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: gold,
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        if (subtitle != null)
-          Text(
-            subtitle,
-            style: const TextStyle(color: Colors.grey, fontSize: 12),
-          ),
-      ],
-    ),
-  );
-}
-
-Widget goldCard({required Widget child}) {
-  return Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: panel,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: gold.withOpacity(.5)),
-    ),
-    child: child,
-  );
-}
-
-// ================= APP ROOT =================
-
-class YourChoicesApp extends StatefulWidget {
+class YourChoicesApp extends StatelessWidget {
   const YourChoicesApp({super.key});
 
   @override
-  State<YourChoicesApp> createState() => _YourChoicesAppState();
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: isBangla,
+      builder: (context, bangla, child) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'Your Choices',
+          theme: ThemeData(
+            brightness: Brightness.dark,
+            scaffoldBackgroundColor: black,
+            colorScheme: const ColorScheme.dark(
+              primary: gold,
+              secondary: lightGold,
+              surface: panel,
+            ),
+            appBarTheme: const AppBarTheme(
+              backgroundColor: white,
+              foregroundColor: black,
+              elevation: 0,
+            ),
+            useMaterial3: true,
+          ),
+          home: const StorePage(),
+        );
+      },
+    );
+  }
 }
 
-class _YourChoicesAppState extends State<YourChoicesApp> {
-  bool loggedIn = false;
+class StorePage extends StatefulWidget {
+  const StorePage({super.key});
 
+  @override
+  State<StorePage> createState() => _StorePageState();
+}
+
+class _StorePageState extends State<StorePage> {
+  bool loggedIn = false;
   String customerName = '';
   String customerEmail = '';
-  String phone = '';
+  String customerPhone = '';
 
   final List<CartItem> cart = [];
   final Set<int> wishlist = {};
@@ -311,31 +226,28 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
   final List<String> addresses = [];
 
   String defaultAddress = '';
+  int tab = 0;
 
   int get cartCount =>
       cart.fold(0, (sum, item) => sum + item.quantity);
 
-  void addToCart(Product product, String variation, int qty) {
-    if (qty < 1 || qty > product.stock) return;
+  void addToCart(Product product, String variation, int quantity) {
+    final index = cart.indexWhere(
+      (item) =>
+          item.product.id == product.id &&
+          item.variation == variation,
+    );
 
     setState(() {
-      final index = cart.indexWhere(
-        (e) => e.product.id == product.id &&
-            e.variation == variation,
-      );
-
       if (index >= 0) {
-        cart[index].quantity += qty;
-        if (cart[index].quantity > product.stock) {
-          cart[index].quantity = product.stock;
-        }
+        cart[index].quantity += quantity;
       } else {
-        cart.add(CartItem(product, variation, qty));
+        cart.add(CartItem(product, variation, quantity));
       }
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Added to Cart')),
+      SnackBar(content: Text(tr('কার্টে যোগ হয়েছে', 'Added to cart'))),
     );
   }
 
@@ -344,9 +256,6 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
       cart[index].quantity += amount;
       if (cart[index].quantity <= 0) {
         cart.removeAt(index);
-      } else if (cart[index].quantity >
-          cart[index].product.stock) {
-        cart[index].quantity = cart[index].product.stock;
       }
     });
   }
@@ -361,12 +270,12 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
     });
   }
 
-  void signIn(String name, String email, String mobile) {
+  void signIn(String name, String email, String phone) {
     setState(() {
       loggedIn = true;
       customerName = name;
       customerEmail = email;
-      phone = mobile;
+      customerPhone = phone;
     });
   }
 
@@ -375,7 +284,7 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
       loggedIn = false;
       customerName = '';
       customerEmail = '';
-      phone = '';
+      customerPhone = '';
     });
   }
 
@@ -392,83 +301,77 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
     return result == true && loggedIn;
   }
 
-  void placeOrder({
-    required List<CartItem> items,
-    required String address,
-    required double total,
-  }) {
-    setState(() {
-      orders.insert(
-        0,
-        ShopOrder(
-          id: 'YC${DateTime.now().millisecondsSinceEpoch}',
-          date: DateTime.now().toString().substring(0, 16),
-          address: address,
-          status: 'Pending',
-          total: total,
-          items: items.map((e) =>
-            '${e.product.name} (${e.variation}) × ${e.quantity}'
-          ).toList(),
-        ),
-      );
-    });
-  }
-
-  Future<void> buyNow(
-    Product product,
-    String variation,
-    int qty,
-  ) async {
-    if (qty < 1 || qty > product.stock) return;
-
-    await openCheckout(
-      [CartItem(product, variation, qty)],
-      fromCart: false,
-    );
-  }
-
   Future<void> openCheckout(
-    List<CartItem> items, {
+    List<CartItem> source, {
     bool fromCart = false,
   }) async {
-    if (items.isEmpty) return;
+    if (source.isEmpty) return;
 
     if (!loggedIn) {
       final ok = await requestLogin();
       if (!ok || !mounted) return;
     }
 
-    if (!mounted) return;
+    final checkoutItems = source.map((e) => e.copy()).toList();
 
-    final checkoutItems = items
-        .map((e) => CartItem(e.product, e.variation, e.quantity))
-        .toList();
+    if (!mounted) return;
 
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => CheckoutPage(
           items: checkoutItems,
-          addresses: addresses,
-          initialAddress: defaultAddress,
-          onSaveAddress: (value) {
-            setState(() {
-              if (!addresses.contains(value)) {
-                addresses.add(value);
-              }
-              defaultAddress = value;
-            });
-          },
-          onPlaceOrder: (address, total) {
-            placeOrder(
-              items: checkoutItems,
-              address: address,
-              total: total,
-            );
+          onContinue: (items) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ShippingPaymentPage(
+                  items: items,
+                  addresses: addresses,
+                  initialAddress: defaultAddress,
+                  onSaveAddress: (address) {
+                    setState(() {
+                      if (!addresses.contains(address)) {
+                        addresses.add(address);
+                      }
+                      defaultAddress = address;
+                    });
+                  },
+                  onPlaceOrder: (address, total, delivery, payment, note) {
+                    setState(() {
+                      orders.insert(
+                        0,
+                        ShopOrder(
+                          id: 'YC${DateTime.now().millisecondsSinceEpoch}',
+                          date: DateTime.now()
+                              .toString()
+                              .substring(0, 16),
+                          address: address,
+                          status: 'Pending',
+                          payment: payment,
+                          total: total,
+                          delivery: delivery,
+                          note: note,
+                          items: items
+                              .map(
+                                (e) =>
+                                    '${e.product.name} (${e.variation}) × ${e.quantity}',
+                              )
+                              .toList(),
+                        ),
+                      );
 
-            if (fromCart) {
-              setState(() => cart.clear());
-            }
+                      if (fromCart) {
+                        cart.clear();
+                      }
+                    });
+
+                    Navigator.pop(context);
+                    Navigator.pop(context, true);
+                  },
+                ),
+              ),
+            );
           },
         ),
       ),
@@ -476,55 +379,966 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
 
     if (result == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Order placed successfully!')),
+        SnackBar(
+          content: Text(tr('অর্ডার সফলভাবে সম্পন্ন হয়েছে!', 'Order placed successfully!')),
+        ),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Your Choices',
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: black,
-        colorScheme: const ColorScheme.dark(
-          primary: gold,
-          secondary: lightGold,
-          surface: panel,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: black,
-          foregroundColor: gold,
-          elevation: 0,
-        ),
-        useMaterial3: true,
+    return Scaffold(
+      body: IndexedStack(
+        index: tab,
+        children: [
+          homePage(),
+          cartPage(),
+          wishlistPage(),
+          accountPage(),
+        ],
       ),
-      home: StorePage(
-        loggedIn: loggedIn,
-        customerName: customerName,
-        cart: cart,
-        cartCount: cartCount,
-        wishlist: wishlist,
-        orders: orders,
-        onAdd: addToCart,
-        onQty: changeQty,
-        onWishlist: toggleWishlist,
-        onLogin: requestLogin,
-        onLogout: signOut,
-        onBuyNow: buyNow,
-        onCartCheckout: () {
-          if (cart.isNotEmpty) {
-            openCheckout(cart, fromCart: true);
-          }
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: panel,
+        indicatorColor: gold.withOpacity(.18),
+        selectedIndex: tab,
+        onDestinationSelected: (index) {
+          setState(() => tab = index);
         },
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            label: tr('হোম', 'Home'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.shopping_cart_outlined),
+            label: tr('কার্ট', 'Cart'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.favorite_border),
+            label: tr('উইশলিস্ট', 'Wishlist'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline),
+            label: tr('প্রোফাইল', 'Profile'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget homePage() {
+    return HomeContent(
+      cartCount: cartCount,
+      loggedIn: loggedIn,
+      onCart: () => setState(() => tab = 1),
+      onProfile: () => setState(() => tab = 3),
+      wishlist: wishlist,
+      onWishlist: toggleWishlist,
+      onAdd: addToCart,
+      onBuyNow: (p, v, q) {
+        openCheckout([CartItem(p, v, q)]);
+      },
+    );
+  }
+
+  Widget cartPage() {
+    if (cart.isEmpty) {
+      return EmptyPage(
+        icon: Icons.shopping_cart_outlined,
+        title: tr('আপনার কার্ট খালি', 'Your cart is empty'),
+        subtitle: tr('পণ্য যোগ করলে এখানে দেখতে পাবেন।', 'Add products to see them here.'),
+      );
+    }
+
+    final total = cart.fold<double>(
+      0,
+      (sum, item) => sum + item.product.price * item.quantity,
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(tr('শপিং কার্ট', 'Shopping Cart')),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          ...List.generate(
+            cart.length,
+            (i) => CartTile(
+              item: cart[i],
+              onMinus: () => changeQty(i, -1),
+              onPlus: () => changeQty(i, 1),
+            ),
+          ),
+          const SizedBox(height: 15),
+          Text(
+            'Subtotal: ৳${total.toStringAsFixed(0)}',
+            style: const TextStyle(color: gold, fontSize: 20),
+          ),
+          goldButton(
+            tr('Checkout করুন', 'Proceed to Checkout'),
+            () => openCheckout(cart, fromCart: true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget wishlistPage() {
+    final saved = products
+        .where((p) => wishlist.contains(p.id))
+        .toList();
+
+    if (saved.isEmpty) {
+      return EmptyPage(
+        icon: Icons.favorite_border,
+        title: tr('উইশলিস্ট খালি', 'Your wishlist is empty'),
+        subtitle: tr('পছন্দের পণ্য এখানে সংরক্ষণ করুন।', 'Save products you like here.'),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('উইশলিস্ট', 'Wishlist'))),
+      body: GridView.builder(
+        padding: const EdgeInsets.all(12),
+        itemCount: saved.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          childAspectRatio: .70,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+        ),
+        itemBuilder: (_, i) => ProductCard(
+          product: saved[i],
+          isFavorite: true,
+          onFavorite: () => toggleWishlist(saved[i]),
+          onTap: () => openDetails(saved[i]),
+          onAdd: () => addToCart(
+            saved[i],
+            saved[i].variations.first,
+            1,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void openDetails(Product product) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDetailsPage(
+          product: product,
+          isFavorite: wishlist.contains(product.id),
+          onWishlist: () => toggleWishlist(product),
+          onAdd: addToCart,
+          onBuyNow: (p, v, q) {
+            openCheckout([CartItem(p, v, q)]);
+          },
+          onOpenProduct: openDetails,
+        ),
+      ),
+    );
+  }
+
+  Widget accountPage() {
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('আমার প্রোফাইল', 'My Profile'))),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          const Icon(Icons.account_circle, color: gold, size: 75),
+          Center(
+            child: Text(
+              loggedIn ? customerName : tr('Welcome Guest', 'Welcome Guest'),
+              style: const TextStyle(color: gold, fontSize: 22),
+            ),
+          ),
+          if (loggedIn) ...[
+            ListTile(
+              leading: const Icon(Icons.email, color: gold),
+              title: Text(customerEmail),
+              subtitle: Text(customerPhone),
+            ),
+            ListTile(
+              leading: const Icon(Icons.receipt_long, color: gold),
+              title: Text(tr('আমার অর্ডার', 'My Orders')),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => OrdersPage(orders: orders),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.location_on, color: gold),
+              title: Text(tr('ঠিকানা', 'Manage Addresses')),
+              subtitle: Text(
+                addresses.isEmpty
+                    ? tr('এখনো ঠিকানা যোগ করা হয়নি', 'No saved address')
+                    : '${addresses.length} saved',
+              ),
+            ),
+            goldButton(
+              tr('লগ আউট', 'Logout'),
+              signOut,
+            ),
+          ] else ...[
+            goldButton(
+              tr('Login / Register', 'Login / Register'),
+              () => requestLogin(),
+            ),
+          ],
+          const Divider(color: gold),
+          ListTile(
+            leading: const Icon(Icons.language, color: gold),
+            title: Text(tr('ভাষা পরিবর্তন', 'Change Language')),
+            subtitle: Text(isBangla.value ? 'বাংলা' : 'English'),
+            onTap: changeLanguage,
+          ),
+          ListTile(
+            leading: const Icon(Icons.support_agent, color: gold),
+            title: Text(tr('কাস্টমার সাপোর্ট', 'Customer Support')),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SupportPage()),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.info_outline, color: gold),
+            title: Text(tr('আমাদের সম্পর্কে', 'About Us')),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AboutPage()),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> changeLanguage() async {
+    final choice = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: panel,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.language, color: gold),
+              title: const Text('বাংলা'),
+              onTap: () => Navigator.pop(context, true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.language, color: gold),
+              title: const Text('English'),
+              onTap: () => Navigator.pop(context, false),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (choice != null) {
+      isBangla.value = choice;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('isBangla', choice);
+    }
+  }
+}
+
+class HomeContent extends StatefulWidget {
+  final int cartCount;
+  final bool loggedIn;
+  final VoidCallback onCart, onProfile;
+  final Set<int> wishlist;
+  final Function(Product) onWishlist;
+  final Function(Product, String, int) onAdd;
+  final Function(Product, String, int) onBuyNow;
+
+  const HomeContent({
+    super.key,
+    required this.cartCount,
+    required this.loggedIn,
+    required this.onCart,
+    required this.onProfile,
+    required this.wishlist,
+    required this.onWishlist,
+    required this.onAdd,
+    required this.onBuyNow,
+  });
+
+  @override
+  State<HomeContent> createState() => _HomeContentState();
+}
+
+class _HomeContentState extends State<HomeContent> {
+  String category = 'All';
+  String search = '';
+  double maxPrice = 5000;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = products.where((p) {
+      return (category == 'All' || p.category == category) &&
+          p.name.toLowerCase().contains(search.toLowerCase()) &&
+          p.price <= maxPrice;
+    }).toList();
+
+    return Scaffold(
+      backgroundColor: black,
+      body: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Container(
+                color: white,
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'YOUR CHOICES',
+                                style: TextStyle(
+                                  color: black,
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 2,
+                                ),
+                              ),
+                              Text(
+                                'Quality • Style • Value',
+                                style: TextStyle(
+                                  color: Color(0xFF8B6D19),
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: widget.onCart,
+                          icon: Badge(
+                            label: Text('${widget.cartCount}'),
+                            isLabelVisible: widget.cartCount > 0,
+                            child: const Icon(
+                              Icons.shopping_bag_outlined,
+                              color: black,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: widget.onProfile,
+                          icon: const Icon(
+                            Icons.person_outline,
+                            color: black,
+                          ),
+                        ),
+                      ],
+                    ),
+                    TextField(
+                      onChanged: (v) => setState(() => search = v),
+                      style: const TextStyle(color: black),
+                      decoration: InputDecoration(
+                        hintText: tr('পণ্য খুঁজুন...', 'Search products...'),
+                        hintStyle: const TextStyle(color: Colors.grey),
+                        prefixIcon: const Icon(Icons.search, color: gold),
+                        filled: true,
+                        fillColor: const Color(0xFFF4F4F4),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        menuButton(tr('ক্যাটাগরি', 'Categories'), () {
+                          setState(() => category = 'All');
+                        }),
+                        menuButton(tr('হোম', 'Home'), () {
+                          setState(() => category = 'All');
+                        }),
+                        menuButton(tr('শপ', 'Shop'), () {
+                          setState(() => category = 'All');
+                        }),
+                        menuButton(tr('অফার', 'Offers'), () {
+                          setState(() => maxPrice = 1500);
+                        }),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.all(14),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      gradient: const LinearGradient(
+                        colors: [
+                          Color(0xFF30250D),
+                          Color(0xFF100F0B),
+                        ],
+                      ),
+                      border: Border.all(color: gold.withOpacity(.7)),
+                    ),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'DISCOVER YOUR STYLE',
+                          style: TextStyle(
+                            color: lightGold,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                        SizedBox(height: 10),
+                        Text(
+                          'Luxury Shopping',
+                          style: TextStyle(
+                            fontSize: 27,
+                            fontWeight: FontWeight.bold,
+                            color: gold,
+                          ),
+                        ),
+                        Text(
+                          'Quality Products • Easy Ordering • Reliable Delivery',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SectionTitle(tr('ক্যাটাগরি অনুযায়ী শপ করুন', 'Shop by Category')),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 43,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        'All',
+                        'Electronics',
+                        'Fashion',
+                        'Watches',
+                        'Beauty',
+                      ].map((c) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(c),
+                            selected: category == c,
+                            selectedColor: gold,
+                            labelStyle: TextStyle(
+                              color: category == c ? black : white,
+                            ),
+                            onSelected: (_) => setState(() => category = c),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SectionTitle(tr('সর্বোচ্চ মূল্য ফিল্টার', 'Maximum Price Filter')),
+                  Slider(
+                    value: maxPrice,
+                    min: 500,
+                    max: 5000,
+                    divisions: 9,
+                    activeColor: gold,
+                    label: '৳${maxPrice.round()}',
+                    onChanged: (v) => setState(() => maxPrice = v),
+                  ),
+                  SectionTitle(tr('জনপ্রিয় পণ্য', 'Featured Products')),
+                  const SizedBox(height: 12),
+                ]),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              sliver: SliverGrid(
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) {
+                    final p = shown[i];
+                    return ProductCard(
+                      product: p,
+                      isFavorite: widget.wishlist.contains(p.id),
+                      onFavorite: () => widget.onWishlist(p),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ProductDetailsPage(
+                            product: p,
+                            isFavorite: widget.wishlist.contains(p.id),
+                            onWishlist: () => widget.onWishlist(p),
+                            onAdd: widget.onAdd,
+                            onBuyNow: widget.onBuyNow,
+                            onOpenProduct: (x) {},
+                          ),
+                        ),
+                      ),
+                      onAdd: () => widget.onAdd(
+                        p,
+                        p.variations.first,
+                        1,
+                      ),
+                    );
+                  },
+                  childCount: shown.length,
+                ),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  childAspectRatio: .69,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(top: 22),
+                child: YourChoicesFooter(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget menuButton(String title, VoidCallback action) {
+    return TextButton(
+      onPressed: action,
+      child: Text(
+        title,
+        style: const TextStyle(
+          color: black,
+          fontWeight: FontWeight.bold,
+          fontSize: 12,
+        ),
       ),
     );
   }
 }
 
-// ================= LOGIN PAGE =================
+class ProductCard extends StatelessWidget {
+  final Product product;
+  final bool isFavorite;
+  final VoidCallback onFavorite, onTap, onAdd;
+
+  const ProductCard({
+    super.key,
+    required this.product,
+    required this.isFavorite,
+    required this.onFavorite,
+    required this.onTap,
+    required this.onAdd,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final discount =
+        ((product.oldPrice - product.price) / product.oldPrice * 100).round();
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        decoration: BoxDecoration(
+          color: panel,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: gold.withOpacity(.35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  Center(
+                    child: Text(
+                      product.image,
+                      style: const TextStyle(fontSize: 65),
+                    ),
+                  ),
+                  Positioned(
+                    top: 2,
+                    right: 2,
+                    child: IconButton(
+                      onPressed: onFavorite,
+                      icon: Icon(
+                        isFavorite ? Icons.favorite : Icons.favorite_border,
+                        color: gold,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: gold,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        '$discount% OFF',
+                        style: const TextStyle(
+                          color: black,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              child: Text(
+                product.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(9),
+              child: Row(
+                children: [
+                  Text(
+                    '৳${product.price.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      color: gold,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      '৳${product.oldPrice.toStringAsFixed(0)}',
+                      style: const TextStyle(
+                        color: Colors.grey,
+                        decoration: TextDecoration.lineThrough,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: OutlinedButton(
+                onPressed: product.stock > 0 ? onAdd : null,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: gold,
+                  side: const BorderSide(color: gold),
+                ),
+                child: Text(tr('কার্টে যোগ করুন', 'ADD TO CART')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ProductDetailsPage extends StatefulWidget {
+  final Product product;
+  final bool isFavorite;
+  final VoidCallback onWishlist;
+  final Function(Product, String, int) onAdd, onBuyNow;
+  final Function(Product) onOpenProduct;
+
+  const ProductDetailsPage({
+    super.key,
+    required this.product,
+    required this.isFavorite,
+    required this.onWishlist,
+    required this.onAdd,
+    required this.onBuyNow,
+    required this.onOpenProduct,
+  });
+
+  @override
+  State<ProductDetailsPage> createState() => _ProductDetailsPageState();
+}
+
+class _ProductDetailsPageState extends State<ProductDetailsPage> {
+  late String variation;
+  int quantity = 1;
+  late bool favorite;
+  int galleryIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    variation = widget.product.variations.first;
+    favorite = widget.isFavorite;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.product;
+    final related = products
+        .where((x) => x.category == p.category && x.id != p.id)
+        .toList();
+
+    final discount =
+        ((p.oldPrice - p.price) / p.oldPrice * 100).round();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(tr('প্রোডাক্ট ডিটেইলস', 'Product Details')),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(15),
+        children: [
+          Container(
+            height: 245,
+            decoration: BoxDecoration(
+              color: panel,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: gold.withOpacity(.5)),
+            ),
+            child: Center(
+              child: Text(
+                p.image,
+                style: TextStyle(fontSize: 110 + galleryIndex.toDouble()),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 65,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: List.generate(
+                p.variations.length.clamp(1, 5),
+                (i) => GestureDetector(
+                  onTap: () => setState(() => galleryIndex = i),
+                  child: Container(
+                    width: 65,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      color: panel,
+                      border: Border.all(
+                        color: galleryIndex == i ? gold : Colors.grey,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Center(
+                      child: Text(
+                        p.image,
+                        style: const TextStyle(fontSize: 30),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 15),
+          Text(
+            p.name,
+            style: const TextStyle(
+              color: gold,
+              fontSize: 23,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(
+                '৳${p.price.toStringAsFixed(0)}',
+                style: const TextStyle(
+                  fontSize: 24,
+                  color: gold,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '৳${p.oldPrice.toStringAsFixed(0)}',
+                style: const TextStyle(
+                  color: Colors.grey,
+                  decoration: TextDecoration.lineThrough,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.all(5),
+                color: Colors.red.shade900,
+                child: Text('$discount% OFF'),
+              ),
+            ],
+          ),
+          Text(
+            '⭐ ${p.rating}  •  ${tr('স্টকে আছে', 'In Stock')} - ${p.stock} ${tr('পিস', 'Pieces')}',
+            style: const TextStyle(color: lightGold),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            tr(
+              'আনুমানিক ডেলিভারি: ২–৫ দিন',
+              'Estimated Delivery: 2–5 Days',
+            ),
+            style: const TextStyle(color: Colors.white70),
+          ),
+          const SizedBox(height: 18),
+          SectionTitle(tr('কালার / মডেল নির্বাচন', 'Choose Variation')),
+          Wrap(
+            spacing: 8,
+            children: p.variations.map((v) {
+              return ChoiceChip(
+                label: Text(v),
+                selected: variation == v,
+                selectedColor: gold,
+                labelStyle: TextStyle(
+                  color: variation == v ? black : white,
+                ),
+                onSelected: (_) => setState(() {
+                  variation = v;
+                  galleryIndex = 0;
+                }),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 12),
+          SectionTitle(tr('পরিমাণ', 'Quantity')),
+          Row(
+            children: [
+              IconButton(
+                onPressed: () => setState(() {
+                  if (quantity > 1) quantity--;
+                }),
+                icon: const Icon(Icons.remove_circle_outline, color: gold),
+              ),
+              Text('$quantity', style: const TextStyle(fontSize: 19)),
+              IconButton(
+                onPressed: () => setState(() {
+                  if (quantity < p.stock) quantity++;
+                }),
+                icon: const Icon(Icons.add_circle_outline, color: gold),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: goldButton(
+                  tr('কার্টে যোগ করুন', 'Add to Cart'),
+                  p.stock > 0
+                      ? () => widget.onAdd(p, variation, quantity)
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: goldButton(
+                  'BUY NOW',
+                  p.stock > 0
+                      ? () => widget.onBuyNow(p, variation, quantity)
+                      : null,
+                ),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () {
+                setState(() => favorite = !favorite);
+                widget.onWishlist();
+              },
+              icon: Icon(
+                favorite ? Icons.favorite : Icons.favorite_border,
+                color: gold,
+              ),
+              label: Text(
+                tr('উইশলিস্টে রাখুন', 'Add to Wishlist'),
+                style: const TextStyle(color: lightGold),
+              ),
+            ),
+          ),
+          const Divider(color: gold),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SectionTitle(tr('বিবরণ', 'Description')),
+                        const SizedBox(height: 8),
+                        Text(p.description),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SectionTitle(tr('কাস্টমার রিভিউ', 'Customer Reviews')),
+                        const SizedBox(height: 8),
+                        const Text('⭐ ⭐ ⭐ ⭐ ⭐'),
+                        Text(
+                          tr(
+                            'কাস্টমার রিভিউ ডেমো প্রিভিউ।',
+                            'Customer review demo preview.',
+                          ),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 22),
+          SectionTitle(tr('রিলেটেড প্রোডাক্টস', 'Related Products')),
+          ...related.map(
+            (x) => ListTile(
+              tileColor: panel,
+              leading: Text(x.image, style: const TextStyle(fontSize: 30)),
+              title: Text(x.name),
+              subtitle: Text('৳${x.price.toStringAsFixed(0)}'),
+              trailing: const Icon(
+                Icons.arrow_forward_ios,
+                color: gold,
+                size: 16,
+              ),
+              onTap: () => widget.onOpenProduct(x),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class AuthPage extends StatefulWidget {
   final Function(String, String, String) onSuccess;
@@ -540,13 +1354,33 @@ class _AuthPageState extends State<AuthPage> {
   final password = TextEditingController();
   bool obscure = true;
 
-  void message(String value) {
+  void message(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(value)),
+      SnackBar(content: Text(text)),
     );
   }
 
-  Future<void> openRegistration() async {
+  void login() {
+    final e = email.text.trim().toLowerCase();
+    final p = password.text;
+
+    final account = DemoAccounts.login(e, p);
+
+    if (account == null) {
+      message(
+        tr(
+          'অ্যাকাউন্ট পাওয়া যায়নি অথবা পাসওয়ার্ড ভুল।',
+          'Account not found or password is incorrect.',
+        ),
+      );
+      return;
+    }
+
+    widget.onSuccess(account.name, account.email, account.mobile);
+    Navigator.pop(context, true);
+  }
+
+  Future<void> register() async {
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -559,31 +1393,6 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
-  void login() {
-    final e = email.text.trim().toLowerCase();
-    final p = password.text;
-
-    if (e.isEmpty || p.isEmpty) {
-      message('Email এবং Password লিখুন।');
-      return;
-    }
-
-    final account = DemoAccounts.login(e, p);
-
-    if (account == null) {
-      message('Account পাওয়া যায়নি অথবা Password ভুল।');
-      return;
-    }
-
-    widget.onSuccess(
-      account.name,
-      account.email,
-      account.mobile,
-    );
-
-    Navigator.pop(context, true);
-  }
-
   @override
   void dispose() {
     email.dispose();
@@ -594,38 +1403,39 @@ class _AuthPageState extends State<AuthPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('LOGIN')),
+      appBar: AppBar(title: Text(tr('লগইন', 'Login'))),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(22),
-          child: goldCard(
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: panel,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: gold.withOpacity(.5)),
+            ),
             child: Column(
               children: [
-                const Icon(
-                  Icons.workspace_premium,
-                  color: gold,
-                  size: 65,
-                ),
-                const SizedBox(height: 12),
+                const Icon(Icons.workspace_premium, color: gold, size: 65),
+                const SizedBox(height: 10),
                 const Text(
                   'YOUR CHOICES',
                   style: TextStyle(
                     color: gold,
-                    fontSize: 23,
+                    fontSize: 22,
                     letterSpacing: 2,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 22),
-                appInput(email, 'Email Address', Icons.email),
+                const SizedBox(height: 20),
+                appInput(email, 'Email Address', Icons.email_outlined),
                 appInput(
                   password,
                   'Password',
-                  Icons.lock,
+                  Icons.lock_outline,
                   obscure: obscure,
                   suffix: IconButton(
-                    onPressed: () =>
-                        setState(() => obscure = !obscure),
+                    onPressed: () => setState(() => obscure = !obscure),
                     icon: Icon(
                       obscure ? Icons.visibility : Icons.visibility_off,
                       color: gold,
@@ -634,19 +1444,17 @@ class _AuthPageState extends State<AuthPage> {
                 ),
                 goldButton('LOGIN', login),
                 const SizedBox(height: 10),
-                const Text("Don't have an account?"),
+                Text(tr('নতুন অ্যাকাউন্ট?', 'New account?')),
                 TextButton(
-                  onPressed: openRegistration,
-                  child: const Text(
-                    'CREATE A NEW ACCOUNT',
-                    style: TextStyle(
-                      color: lightGold,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  onPressed: register,
+                  child: Text(
+                    tr('নতুন অ্যাকাউন্ট খুলুন', 'CREATE ACCOUNT'),
+                    style: const TextStyle(color: lightGold),
                   ),
                 ),
                 const Text(
-                  'Demo mode: account data is temporary.',
+                  'Demo OTP: 123456. Real OTP requires Laravel API.',
+                  textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.grey, fontSize: 11),
                 ),
               ],
@@ -657,8 +1465,6 @@ class _AuthPageState extends State<AuthPage> {
     );
   }
 }
-
-// ================= REGISTRATION PAGE =================
 
 class RegisterPage extends StatefulWidget {
   final Function(String, String, String) onSuccess;
@@ -674,54 +1480,48 @@ class _RegisterPageState extends State<RegisterPage> {
   final email = TextEditingController();
   final mobile = TextEditingController();
   final password = TextEditingController();
-  final confirmPassword = TextEditingController();
+  final confirm = TextEditingController();
   final otp = TextEditingController();
 
   bool otpStep = false;
-  bool obscure = true;
 
-  void message(String value) {
+  void message(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(value)),
+      SnackBar(content: Text(text)),
     );
   }
 
   void continueRegistration() {
-    final fullName = name.text.trim();
-    final userEmail = email.text.trim().toLowerCase();
-    final userMobile = mobile.text.trim();
+    final n = name.text.trim();
+    final e = email.text.trim().toLowerCase();
+    final m = mobile.text.trim();
 
-    if (fullName.isEmpty ||
-        userEmail.isEmpty ||
-        userMobile.isEmpty ||
+    if (n.isEmpty ||
+        e.isEmpty ||
+        m.isEmpty ||
         password.text.isEmpty ||
-        confirmPassword.text.isEmpty) {
-      message('সব তথ্য পূরণ করুন।');
+        confirm.text.isEmpty) {
+      message('সব ঘর পূরণ করুন।');
       return;
     }
 
-    if (!userEmail.contains('@') || !userEmail.contains('.')) {
-      message('সঠিক Email লিখুন।');
-      return;
-    }
-
-    if (userMobile.length < 7) {
-      message('সঠিক Phone Number লিখুন।');
+    if (!e.contains('@') || !e.contains('.')) {
+      message('সঠিক ইমেইল লিখুন।');
       return;
     }
 
     if (password.text.length < 6) {
-      message('Password কমপক্ষে ৬ অক্ষরের হতে হবে।');
+      message('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
       return;
     }
 
-    if (password.text != confirmPassword.text) {
-      message('দুটি Password মিলছে না।');
+    if (password.text != confirm.text) {
+      message('দুটি পাসওয়ার্ড মিলছে না।');
       return;
     }
 
-    if (DemoAccounts.exists(userEmail)) {
-      message('এই Email দিয়ে আগে Account খোলা হয়েছে।');
+    if (DemoAccounts.accounts.containsKey(e)) {
+      message('এই ইমেইল আগে নিবন্ধিত হয়েছে।');
       return;
     }
 
@@ -731,30 +1531,21 @@ class _RegisterPageState extends State<RegisterPage> {
 
   void verifyOtp() {
     if (otp.text.trim() != '123456') {
-      message('OTP ভুল। Demo OTP হলো 123456।');
+      message('ভুল OTP। Demo OTP হলো 123456।');
       return;
     }
+
+    final e = email.text.trim().toLowerCase();
 
     final account = DemoAccount(
-      name: name.text.trim(),
-      email: email.text.trim().toLowerCase(),
-      mobile: mobile.text.trim(),
-      password: password.text,
+      name.text.trim(),
+      e,
+      mobile.text.trim(),
+      password.text,
     );
 
-    if (DemoAccounts.exists(account.email)) {
-      message('এই Email ইতিমধ্যে নিবন্ধিত।');
-      return;
-    }
-
-    DemoAccounts.register(account);
-
-    widget.onSuccess(
-      account.name,
-      account.email,
-      account.mobile,
-    );
-
+    DemoAccounts.accounts[e] = account;
+    widget.onSuccess(account.name, account.email, account.mobile);
     Navigator.pop(context, true);
   }
 
@@ -764,7 +1555,7 @@ class _RegisterPageState extends State<RegisterPage> {
     email.dispose();
     mobile.dispose();
     password.dispose();
-    confirmPassword.dispose();
+    confirm.dispose();
     otp.dispose();
     super.dispose();
   }
@@ -773,935 +1564,435 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(otpStep ? 'OTP VERIFICATION' : 'CREATE ACCOUNT'),
+        title: Text(otpStep ? 'OTP Verification' : 'Registration'),
       ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
-          child: goldCard(
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.workspace_premium,
-                  color: gold,
-                  size: 60,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'YOUR CHOICES',
-                  style: TextStyle(
-                    color: gold,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                if (!otpStep) ...[
-                  appInput(name, 'Full Name', Icons.person),
-                  appInput(email, 'Email Address', Icons.email),
-                  appInput(mobile, 'Phone Number', Icons.phone),
-                  appInput(
-                    password,
-                    'Password',
-                    Icons.lock,
-                    obscure: obscure,
-                  ),
-                  appInput(
-                    confirmPassword,
-                    'Confirm Password',
-                    Icons.lock_reset,
-                    obscure: true,
-                  ),
-                  goldButton(
-                    'CONTINUE TO OTP',
-                    continueRegistration,
-                  ),
-                ] else ...[
-                  const Text(
-                    'Demo verification code: 123456',
-                    style: TextStyle(color: lightGold),
-                  ),
-                  const SizedBox(height: 15),
-                  appInput(otp, '6 Digit OTP', Icons.verified_user),
-                  goldButton(
-                    'VERIFY OTP & CREATE ACCOUNT',
-                    verifyOtp,
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() {
-                      otpStep = false;
-                      otp.clear();
-                    }),
-                    child: const Text(
-                      'GO BACK',
-                      style: TextStyle(color: lightGold),
-                    ),
-                  ),
-                ],
-              ],
+      body: ListView(
+        padding: const EdgeInsets.all(22),
+        children: [
+          const Icon(Icons.workspace_premium, color: gold, size: 65),
+          const Center(
+            child: Text(
+              'YOUR CHOICES',
+              style: TextStyle(color: gold, fontSize: 22),
             ),
           ),
-        ),
+          const SizedBox(height: 20),
+          if (!otpStep) ...[
+            appInput(name, 'Full Name', Icons.person_outline),
+            appInput(email, 'Email Address', Icons.email_outlined),
+            appInput(mobile, 'Phone Number', Icons.phone_outlined),
+            appInput(password, 'Password', Icons.lock_outline, obscure: true),
+            appInput(confirm, 'Confirm Password', Icons.lock_reset, obscure: true),
+            goldButton('CONTINUE TO OTP', continueRegistration),
+          ] else ...[
+            const Text(
+              'Demo verification code: 123456',
+              style: TextStyle(color: lightGold),
+            ),
+            appInput(otp, '6 Digit OTP Code', Icons.verified_user),
+            goldButton('VERIFY OTP & CREATE ACCOUNT', verifyOtp),
+            TextButton(
+              onPressed: () => setState(() {
+                otpStep = false;
+                otp.clear();
+              }),
+              child: const Text('GO BACK'),
+            ),
+          ],
+          const SizedBox(height: 10),
+          const Text(
+            'Demo only: real OTP delivery requires Laravel API integration.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey, fontSize: 11),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ================= STORE PAGE =================
+class CheckoutPage extends StatelessWidget {
+  final List<CartItem> items;
+  final Function(List<CartItem>) onContinue;
 
-class StorePage extends StatefulWidget {
-  final bool loggedIn;
-  final String customerName;
-  final List<CartItem> cart;
-  final int cartCount;
-  final Set<int> wishlist;
-  final List<ShopOrder> orders;
-
-  final Function(Product, String, int) onAdd;
-  final Function(int, int) onQty;
-  final Function(Product) onWishlist;
-  final Future<bool> Function() onLogin;
-  final VoidCallback onLogout;
-  final Function(Product, String, int) onBuyNow;
-  final VoidCallback onCartCheckout;
-
-  const StorePage({
+  const CheckoutPage({
     super.key,
-    required this.loggedIn,
-    required this.customerName,
-    required this.cart,
-    required this.cartCount,
-    required this.wishlist,
-    required this.orders,
-    required this.onAdd,
-    required this.onQty,
-    required this.onWishlist,
-    required this.onLogin,
-    required this.onLogout,
-    required this.onBuyNow,
-    required this.onCartCheckout,
+    required this.items,
+    required this.onContinue,
   });
 
   @override
-  State<StorePage> createState() => _StorePageState();
+  Widget build(BuildContext context) {
+    final subtotal = items.fold<double>(
+      0,
+      (sum, item) => sum + item.product.price * item.quantity,
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('Checkout', 'Checkout'))),
+      body: ListView(
+        padding: const EdgeInsets.all(15),
+        children: [
+          SectionTitle(tr('আপনার নির্বাচিত পণ্য', 'Your Selected Products')),
+          const SizedBox(height: 10),
+          ...items.map(
+            (item) => ListTile(
+              tileColor: panel,
+              leading: Text(
+                item.product.image,
+                style: const TextStyle(fontSize: 30),
+              ),
+              title: Text(item.product.name),
+              subtitle: Text(
+                '${item.variation} • Qty: ${item.quantity}',
+              ),
+              trailing: Text(
+                '৳${(item.product.price * item.quantity).round()}',
+                style: const TextStyle(color: gold),
+              ),
+            ),
+          ),
+          const SizedBox(height: 15),
+          summaryRow('Subtotal', subtotal),
+          const SizedBox(height: 15),
+          goldButton(
+            tr('Shipping & Payment-এ যান', 'Continue to Shipping & Payment'),
+            () => onContinue(items),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Demo Checkout. Buy Now contains only the selected product.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _StorePageState extends State<StorePage> {
-  int selectedTab = 0;
-  String selectedCategory = 'All';
-  String search = '';
+class ShippingPaymentPage extends StatefulWidget {
+  final List<CartItem> items;
+  final List<String> addresses;
+  final String initialAddress;
+  final Function(String) onSaveAddress;
+  final Function(String, double, double, String, String) onPlaceOrder;
 
-  final searchController = TextEditingController();
+  const ShippingPaymentPage({
+    super.key,
+    required this.items,
+    required this.addresses,
+    required this.initialAddress,
+    required this.onSaveAddress,
+    required this.onPlaceOrder,
+  });
 
-  final categories = [
-    'All',
-    'Electronics',
-    'Fashion',
-    'Watches',
-    'Beauty',
-  ];
+  @override
+  State<ShippingPaymentPage> createState() => _ShippingPaymentPageState();
+}
 
-  List<Product> get filteredProducts {
-    return products.where((p) {
-      final matchesCategory = selectedCategory == 'All' ||
-          p.category == selectedCategory;
-      final matchesSearch =
-          p.name.toLowerCase().contains(search.toLowerCase()) ||
-          p.category.toLowerCase().contains(search.toLowerCase());
-      return matchesCategory && matchesSearch;
-    }).toList();
+class _ShippingPaymentPageState extends State<ShippingPaymentPage> {
+  late List<String> saved;
+  late String selected;
+  final address = TextEditingController();
+  final coupon = TextEditingController();
+  final note = TextEditingController();
+
+  String payment = 'Cash on Delivery';
+  String shipping = 'Standard Delivery';
+  bool applied = false;
+
+  double get subtotal => widget.items.fold<double>(
+        0,
+        (sum, item) => sum + item.product.price * item.quantity,
+      );
+
+  double get delivery => shipping == 'Express Delivery' ? 150 : 80;
+
+  double get discount => applied ? subtotal * .10 : 0;
+
+  double get total => subtotal - discount + delivery;
+
+  @override
+  void initState() {
+    super.initState();
+    saved = List.from(widget.addresses);
+    selected = widget.initialAddress;
+  }
+
+  void saveAddress() {
+    final value = address.text.trim();
+
+    if (value.isEmpty) return;
+
+    setState(() {
+      if (!saved.contains(value)) saved.add(value);
+      selected = value;
+    });
+
+    widget.onSaveAddress(value);
+    address.clear();
+  }
+
+  void applyCoupon() {
+    setState(() {
+      applied = coupon.text.trim().toUpperCase() == 'WELCOME10';
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          applied ? '10% discount applied!' : 'Invalid coupon code.',
+        ),
+      ),
+    );
+  }
+
+  void confirm() {
+    if (selected.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please add a delivery address.')),
+      );
+      return;
+    }
+
+    widget.onPlaceOrder(
+      selected,
+      total,
+      delivery,
+      payment,
+      note.text.trim(),
+    );
   }
 
   @override
   void dispose() {
-    searchController.dispose();
+    address.dispose();
+    coupon.dispose();
+    note.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      buildHome(),
-      CartPage(
-        cart: widget.cart,
-        onQty: widget.onQty,
-        onCheckout: widget.onCartCheckout,
-      ),
-      WishlistPage(
-        wishlist: widget.wishlist,
-        onWishlist: widget.onWishlist,
-        onAdd: widget.onAdd,
-        onBuyNow: widget.onBuyNow,
-      ),
-      ProfilePage(
-        loggedIn: widget.loggedIn,
-        customerName: widget.customerName,
-        orders: widget.orders,
-        onLogin: widget.onLogin,
-        onLogout: widget.onLogout,
-      ),
-    ];
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'YOUR CHOICES',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 2,
-          ),
-        ),
-        actions: [
-          IconButton(
-            onPressed: () => setState(() => selectedTab = 1),
-            icon: Badge(
-              label: Text('${widget.cartCount}'),
-              isLabelVisible: widget.cartCount > 0,
-              child: const Icon(Icons.shopping_bag_outlined),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
+        title: Text(tr('Shipping & Payment', 'Shipping & Payment')),
       ),
-      body: IndexedStack(
-        index: selectedTab,
-        children: pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: panel,
-        indicatorColor: gold.withOpacity(.2),
-        selectedIndex: selectedTab,
-        onDestinationSelected: (index) {
-          setState(() => selectedTab = index);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home, color: gold),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.shopping_cart_outlined),
-            selectedIcon: Icon(Icons.shopping_cart, color: gold),
-            label: 'Cart',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.favorite_border),
-            selectedIcon: Icon(Icons.favorite, color: gold),
-            label: 'Wishlist',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person, color: gold),
-            label: 'Profile',
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget buildHome() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      body: ListView(
+        padding: const EdgeInsets.all(15),
         children: [
-          // Slider
-          SizedBox(
-            height: 160,
-            child: PageView(
-              children: [
-                banner(
-                  'DISCOVER LUXURY',
-                  'Premium products for your lifestyle',
-                  '✨',
-                ),
-                banner(
-                  'NEW COLLECTION',
-                  'Explore fashion and accessories',
-                  '👜',
-                ),
-                banner(
-                  'SMART TECHNOLOGY',
-                  'Upgrade your everyday life',
-                  '⌚',
-                ),
-              ],
+          SectionTitle(tr('ডেলিভারি ঠিকানা', 'Delivery Address')),
+          if (saved.isEmpty)
+            const Text('Add your delivery address below.'),
+          ...saved.map(
+            (a) => RadioListTile<String>(
+              value: a,
+              groupValue: selected,
+              activeColor: gold,
+              title: Text(a),
+              onChanged: (v) => setState(() => selected = v ?? ''),
             ),
           ),
-
-          const SizedBox(height: 18),
-
           TextField(
-            controller: searchController,
-            onChanged: (value) => setState(() => search = value),
+            controller: address,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Add delivery address',
+              hintText: 'House, road, area, district, Bangladesh',
+            ),
+          ),
+          OutlinedButton(
+            onPressed: saveAddress,
+            child: const Text(
+              'SAVE ADDRESS',
+              style: TextStyle(color: gold),
+            ),
+          ),
+          const SizedBox(height: 18),
+          SectionTitle(tr('ডেলিভারি পদ্ধতি', 'Shipping Method')),
+          RadioListTile<String>(
+            value: 'Standard Delivery',
+            groupValue: shipping,
+            activeColor: gold,
+            title: const Text('Standard Delivery - ৳80'),
+            onChanged: (v) => setState(() => shipping = v!),
+          ),
+          RadioListTile<String>(
+            value: 'Express Delivery',
+            groupValue: shipping,
+            activeColor: gold,
+            title: const Text('Express Delivery - ৳150'),
+            onChanged: (v) => setState(() => shipping = v!),
+          ),
+          const SizedBox(height: 15),
+          SectionTitle(tr('কুপন কোড', 'Coupon Code')),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: coupon,
+                  decoration: const InputDecoration(
+                    hintText: 'Try WELCOME10',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: applyCoupon,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: gold,
+                  foregroundColor: black,
+                ),
+                child: const Text('APPLY'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 15),
+          SectionTitle(tr('পেমেন্ট পদ্ধতি', 'Payment Method')),
+          RadioListTile<String>(
+            value: 'Cash on Delivery',
+            groupValue: payment,
+            activeColor: gold,
+            title: const Text('Cash on Delivery'),
+            onChanged: (v) => setState(() => payment = v!),
+          ),
+          RadioListTile<String>(
+            value: 'Online Payment (Demo)',
+            groupValue: payment,
+            activeColor: gold,
+            title: const Text('Online Payment (Demo)'),
+            onChanged: (v) => setState(() => payment = v!),
+          ),
+          const SizedBox(height: 15),
+          SectionTitle(tr('অর্ডারের বিবরণ', 'Order Summary')),
+          ...widget.items.map(
+            (e) => ListTile(
+              dense: true,
+              title: Text('${e.product.name} × ${e.quantity}'),
+              trailing: Text(
+                '৳${(e.product.price * e.quantity).round()}',
+              ),
+            ),
+          ),
+          const Divider(color: gold),
+          summaryRow('Subtotal', subtotal),
+          summaryRow('Discount', -discount),
+          summaryRow('Delivery', delivery),
+          const Divider(color: gold),
+          summaryRow('Total', total, bold: true),
+          const SizedBox(height: 18),
+          SectionTitle(tr('কাস্টমার নোট (ঐচ্ছিক)', 'Customer Note (Optional)')),
+          TextField(
+            controller: note,
+            maxLines: 3,
             decoration: InputDecoration(
-              hintText: 'Search products...',
-              prefixIcon: const Icon(Icons.search, color: gold),
-              suffixIcon: IconButton(
-                onPressed: () {
-                  searchController.clear();
-                  setState(() => search = '');
-                },
-                icon: const Icon(Icons.close, color: gold),
+              hintText: tr(
+                'অর্ডার সম্পর্কে কোনো বিশেষ নির্দেশনা থাকলে লিখুন...',
+                'Write any special instructions for your order...',
               ),
               filled: true,
               fillColor: panel,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
               ),
             ),
           ),
-
-          sectionTitle('Shop by Category'),
-
-          SizedBox(
-            height: 43,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: categories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final category = categories[index];
-                final selected = selectedCategory == category;
-
-                return ChoiceChip(
-                  label: Text(category),
-                  selected: selected,
-                  selectedColor: gold,
-                  backgroundColor: panel,
-                  labelStyle: TextStyle(
-                    color: selected ? black : cream,
-                  ),
-                  onSelected: (_) {
-                    setState(() => selectedCategory = category);
-                  },
-                );
-              },
-            ),
+          const SizedBox(height: 18),
+          goldButton(
+            tr('অর্ডার নিশ্চিত করুন', 'CONFIRM ORDER'),
+            confirm,
           ),
-
-          sectionTitle('Featured Products'),
-
-          if (filteredProducts.isEmpty)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(30),
-                child: Text('No products found.'),
-              ),
-            )
-          else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: filteredProducts.length,
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: .70,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemBuilder: (context, index) {
-                final product = filteredProducts[index];
-
-                return ProductCard(
-                  product: product,
-                  wished: widget.wishlist.contains(product.id),
-                  onWishlist: () => widget.onWishlist(product),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ProductDetailsPage(
-                        product: product,
-                        wished: widget.wishlist.contains(product.id),
-                        onWishlist: () => widget.onWishlist(product),
-                        onAdd: widget.onAdd,
-                        onBuyNow: widget.onBuyNow,
-                        related: products
-                            .where((p) =>
-                                p.category == product.category &&
-                                p.id != product.id)
-                            .toList(),
-                        wishlist: widget.wishlist,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-
-          const SizedBox(height: 20),
-          goldCard(
-            child: const Column(
-              children: [
-                Text(
-                  'YOUR CHOICES',
-                  style: TextStyle(
-                    color: gold,
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 2,
-                  ),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'Discover Quality Products at Affordable Price',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: cream),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'Easy Ordering • Reliable Home Delivery',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: lightGold, fontSize: 12),
-                ),
-              ],
-            ),
+          const SizedBox(height: 12),
+          const Text(
+            'Demo order only. Real order processing and payment require Laravel API integration.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey, fontSize: 11),
           ),
-          const SizedBox(height: 20),
-          const Center(
-            child: Text(
-              '© Your Choices',
-              style: TextStyle(color: Colors.grey),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget banner(String title, String subtitle, String emoji) {
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF30240D), Color(0xFF090909)],
-        ),
-        border: Border.all(color: gold),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: gold,
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  subtitle,
-                  style: const TextStyle(color: cream, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          Text(emoji, style: const TextStyle(fontSize: 55)),
         ],
       ),
     );
   }
 }
 
-// ================= PRODUCT CARD =================
+class OrdersPage extends StatelessWidget {
+  final List<ShopOrder> orders;
 
-class ProductCard extends StatelessWidget {
-  final Product product;
-  final bool wished;
-  final VoidCallback onWishlist;
-  final VoidCallback onTap;
-
-  const ProductCard({
-    super.key,
-    required this.product,
-    required this.wished,
-    required this.onWishlist,
-    required this.onTap,
-  });
+  const OrdersPage({super.key, required this.orders});
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(15),
-      child: Container(
-        decoration: BoxDecoration(
-          color: panel,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: gold.withOpacity(.4)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  Center(
-                    child: Text(
-                      product.image,
-                      style: const TextStyle(fontSize: 65),
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('আমার অর্ডার', 'My Orders'))),
+      body: orders.isEmpty
+          ? EmptyPage(
+              icon: Icons.receipt_long,
+              title: tr('কোনো অর্ডার নেই', 'No orders yet'),
+              subtitle: tr(
+                'আপনার অর্ডার এখানে দেখা যাবে।',
+                'Your orders will appear here.',
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(14),
+              itemCount: orders.length,
+              itemBuilder: (_, i) {
+                final order = orders[i];
+
+                return Card(
+                  color: panel,
+                  child: ExpansionTile(
+                    iconColor: gold,
+                    collapsedIconColor: gold,
+                    title: Text(
+                      order.id,
+                      style: const TextStyle(color: gold),
                     ),
-                  ),
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    child: IconButton(
-                      onPressed: onWishlist,
-                      icon: Icon(
-                        wished ? Icons.favorite : Icons.favorite_border,
-                        color: wished ? Colors.red : gold,
-                      ),
+                    subtitle: Text(
+                      '${order.date} • ${order.status} • ৳${order.total.toStringAsFixed(0)}',
                     ),
-                  ),
-                  Positioned(
-                    left: 8,
-                    top: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 4,
+                    children: [
+                      ...order.items.map(
+                        (e) => ListTile(title: Text(e)),
                       ),
-                      decoration: BoxDecoration(
-                        color: gold,
-                        borderRadius: BorderRadius.circular(6),
+                      ListTile(
+                        leading: const Icon(
+                          Icons.location_on,
+                          color: gold,
+                        ),
+                        title: Text(order.address),
                       ),
-                      child: Text(
-                        '${(((product.oldPrice - product.price) / product.oldPrice) * 100).round()}% OFF',
-                        style: const TextStyle(
-                          color: black,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                      ListTile(
+                        leading: const Icon(Icons.payment, color: gold),
+                        title: Text(order.payment),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.local_shipping, color: gold),
+                        title: Text('Delivery: ৳${order.delivery.toStringAsFixed(0)}'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.note_alt, color: gold),
+                        title: Text(
+                          order.note.isEmpty
+                              ? 'No customer note'
+                              : order.note,
                         ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    product.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: cream,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Row(
-                    children: [
-                      const Icon(Icons.star, color: gold, size: 15),
-                      Text(
-                        ' ${product.rating}',
-                        style: const TextStyle(color: cream, fontSize: 12),
+                      const ListTile(
+                        title: Text('Tracking status: Pending'),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    '৳${product.price.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      color: gold,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  Text(
-                    '৳${product.oldPrice.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      color: Colors.grey,
-                      fontSize: 11,
-                      decoration: TextDecoration.lineThrough,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ================= PRODUCT DETAILS =================
-
-class ProductDetailsPage extends StatefulWidget {
-  final Product product;
-  final bool wished;
-  final VoidCallback onWishlist;
-  final Function(Product, String, int) onAdd;
-  final Function(Product, String, int) onBuyNow;
-  final List<Product> related;
-  final Set<int> wishlist;
-
-  const ProductDetailsPage({
-    super.key,
-    required this.product,
-    required this.wished,
-    required this.onWishlist,
-    required this.onAdd,
-    required this.onBuyNow,
-    required this.related,
-    required this.wishlist,
-  });
-
-  @override
-  State<ProductDetailsPage> createState() =>
-      _ProductDetailsPageState();
-}
-
-class _ProductDetailsPageState extends State<ProductDetailsPage> {
-  late String variation;
-  int quantity = 1;
-
-  @override
-  void initState() {
-    super.initState();
-    variation = widget.product.variations.first;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.product;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('PRODUCT DETAILS'),
-        actions: [
-          IconButton(
-            onPressed: widget.onWishlist,
-            icon: Icon(
-              widget.wishlist.contains(p.id)
-                  ? Icons.favorite
-                  : Icons.favorite_border,
-              color: widget.wishlist.contains(p.id)
-                  ? Colors.red
-                  : gold,
-            ),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(15),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            goldCard(
-              child: SizedBox(
-                height: 230,
-                width: double.infinity,
-                child: Center(
-                  child: Text(
-                    p.image,
-                    style: const TextStyle(fontSize: 120),
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            Text(
-              p.name,
-              style: const TextStyle(
-                color: cream,
-                fontSize: 23,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            Row(
-              children: [
-                const Icon(Icons.star, color: gold),
-                Text(
-                  ' ${p.rating}  |  ${p.category}',
-                  style: const TextStyle(color: cream),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 10),
-
-            Row(
-              children: [
-                Text(
-                  '৳${p.price.toStringAsFixed(0)}',
-                  style: const TextStyle(
-                    color: gold,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  '৳${p.oldPrice.toStringAsFixed(0)}',
-                  style: const TextStyle(
-                    color: Colors.grey,
-                    decoration: TextDecoration.lineThrough,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 15),
-
-            const Text(
-              'Select Variation',
-              style: TextStyle(color: gold, fontWeight: FontWeight.bold),
-            ),
-
-            Wrap(
-              spacing: 8,
-              children: p.variations.map((v) {
-                return ChoiceChip(
-                  label: Text(v),
-                  selected: variation == v,
-                  selectedColor: gold,
-                  backgroundColor: panel,
-                  labelStyle: TextStyle(
-                    color: variation == v ? black : cream,
-                  ),
-                  onSelected: (_) => setState(() => variation = v),
                 );
-              }).toList(),
+              },
             ),
-
-            const SizedBox(height: 15),
-
-            Row(
-              children: [
-                const Text(
-                  'Quantity',
-                  style: TextStyle(color: gold),
-                ),
-                const Spacer(),
-                IconButton(
-                  onPressed: quantity > 1
-                      ? () => setState(() => quantity--)
-                      : null,
-                  icon: const Icon(Icons.remove_circle_outline, color: gold),
-                ),
-                Text(
-                  '$quantity',
-                  style: const TextStyle(
-                    color: cream,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                IconButton(
-                  onPressed: quantity < p.stock
-                      ? () => setState(() => quantity++)
-                      : null,
-                  icon: const Icon(Icons.add_circle_outline, color: gold),
-                ),
-              ],
-            ),
-
-            Text(
-              'In Stock: ${p.stock}',
-              style: const TextStyle(color: Colors.greenAccent),
-            ),
-
-            const SizedBox(height: 18),
-
-            // Add to Cart and Buy Now side by side.
-            Row(
-              children: [
-                Expanded(
-                  child: goldButton(
-                    'ADD TO CART',
-                    () => widget.onAdd(p, variation, quantity),
-                    icon: Icons.shopping_cart,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: goldButton(
-                    'BUY NOW',
-                    () => widget.onBuyNow(p, variation, quantity),
-                    icon: Icons.flash_on,
-                  ),
-                ),
-              ],
-            ),
-
-            // Description immediately below the buttons.
-            sectionTitle('Product Description'),
-            Text(
-              p.description,
-              style: const TextStyle(
-                color: cream,
-                height: 1.6,
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            sectionTitle('Product Reviews & Ratings'),
-            goldCard(
-              child: const Row(
-                children: [
-                  Icon(Icons.star, color: gold, size: 30),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Customer rating: 4.8 / 5\nDemo review section',
-                      style: TextStyle(color: cream),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            sectionTitle('Related Products'),
-
-            if (widget.related.isEmpty)
-              const Text(
-                'No related products available.',
-                style: TextStyle(color: Colors.grey),
-              )
-            else
-              SizedBox(
-                height: 215,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: widget.related.length,
-                  itemBuilder: (context, index) {
-                    final item = widget.related[index];
-
-                    return Container(
-                      width: 145,
-                      margin: const EdgeInsets.only(right: 10),
-                      child: ProductCard(
-                        product: item,
-                        wished: widget.wishlist.contains(item.id),
-                        onWishlist: () {},
-                        onTap: () {
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ProductDetailsPage(
-                                product: item,
-                                wished: widget.wishlist.contains(item.id),
-                                onWishlist: widget.onWishlist,
-                                onAdd: widget.onAdd,
-                                onBuyNow: widget.onBuyNow,
-                                related: products
-                                    .where((x) =>
-                                        x.category == item.category &&
-                                        x.id != item.id)
-                                    .toList(),
-                                wishlist: widget.wishlist,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ================= CART PAGE =================
-
-class CartPage extends StatelessWidget {
-  final List<CartItem> cart;
-  final Function(int, int) onQty;
-  final VoidCallback onCheckout;
-
-  const CartPage({
-    super.key,
-    required this.cart,
-    required this.onQty,
-    required this.onCheckout,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final total = cart.fold<double>(
-      0,
-      (sum, item) => sum + item.product.price * item.quantity,
-    );
-
-    return Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        children: [
-          sectionTitle('My Shopping Cart'),
-          Expanded(
-            child: cart.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Your Cart is Empty',
-                      style: TextStyle(color: cream, fontSize: 18),
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: cart.length,
-                    itemBuilder: (context, index) {
-                      return CartTile(
-                        item: cart[index],
-                        onMinus: () => onQty(index, -1),
-                        onPlus: () => onQty(index, 1),
-                      );
-                    },
-                  ),
-          ),
-          if (cart.isNotEmpty) ...[
-            goldCard(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Subtotal',
-                      style: TextStyle(color: cream)),
-                  Text(
-                    '৳${total.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      color: gold,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            goldButton('PROCEED TO CHECKOUT', onCheckout),
-          ],
-        ],
-      ),
     );
   }
 }
 
 class CartTile extends StatelessWidget {
   final CartItem item;
-  final VoidCallback onMinus;
-  final VoidCallback onPlus;
+  final VoidCallback onMinus, onPlus;
 
   const CartTile({
     super.key,
@@ -1712,447 +2003,170 @@ class CartTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: panel,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: gold.withOpacity(.4)),
-      ),
-      child: Row(
-        children: [
-          Text(item.product.image, style: const TextStyle(fontSize: 35)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.product.name,
-                  style: const TextStyle(
-                    color: cream,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  '${item.variation} • ৳${item.product.price.toStringAsFixed(0)}',
-                  style: const TextStyle(color: gold, fontSize: 12),
-                ),
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: onMinus,
-                      icon: const Icon(Icons.remove_circle_outline,
-                          color: gold),
-                    ),
-                    Text(
-                      '${item.quantity}',
-                      style: const TextStyle(color: cream),
-                    ),
-                    IconButton(
-                      onPressed: onPlus,
-                      icon: const Icon(Icons.add_circle_outline,
-                          color: gold),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '৳${(item.product.price * item.quantity).toStringAsFixed(0)}',
-            style: const TextStyle(
-              color: gold,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ================= WISHLIST PAGE =================
-
-class WishlistPage extends StatelessWidget {
-  final Set<int> wishlist;
-  final Function(Product) onWishlist;
-  final Function(Product, String, int) onAdd;
-  final Function(Product, String, int) onBuyNow;
-
-  const WishlistPage({
-    super.key,
-    required this.wishlist,
-    required this.onWishlist,
-    required this.onAdd,
-    required this.onBuyNow,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final saved = products
-        .where((p) => wishlist.contains(p.id))
-        .toList();
-
-    return Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          sectionTitle('My Wishlist'),
-          Expanded(
-            child: saved.isEmpty
-                ? const Center(
-                    child: Text(
-                      'No Saved Products',
-                      style: TextStyle(color: cream),
-                    ),
-                  )
-                : GridView.builder(
-                    itemCount: saved.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      childAspectRatio: .70,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
-                    itemBuilder: (context, index) {
-                      final p = saved[index];
-
-                      return ProductCard(
-                        product: p,
-                        wished: true,
-                        onWishlist: () => onWishlist(p),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ProductDetailsPage(
-                                product: p,
-                                wished: true,
-                                onWishlist: () => onWishlist(p),
-                                onAdd: onAdd,
-                                onBuyNow: onBuyNow,
-                                related: products
-                                    .where((x) =>
-                                        x.category == p.category &&
-                                        x.id != p.id)
-                                    .toList(),
-                                wishlist: wishlist,
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ================= CHECKOUT PAGE =================
-
-class CheckoutPage extends StatefulWidget {
-  final List<CartItem> items;
-  final List<String> addresses;
-  final String initialAddress;
-  final Function(String) onSaveAddress;
-  final Function(String, double) onPlaceOrder;
-
-  const CheckoutPage({
-    super.key,
-    required this.items,
-    required this.addresses,
-    required this.initialAddress,
-    required this.onSaveAddress,
-    required this.onPlaceOrder,
-  });
-
-  @override
-  State<CheckoutPage> createState() => _CheckoutPageState();
-}
-
-class _CheckoutPageState extends State<CheckoutPage> {
-  late List<String> savedAddresses;
-  late String selectedAddress;
-
-  final newAddress = TextEditingController();
-  final couponController = TextEditingController();
-
-  String paymentMethod = 'Cash on Delivery';
-  bool couponApplied = false;
-
-  @override
-  void initState() {
-    super.initState();
-    savedAddresses = List.from(widget.addresses);
-    selectedAddress = widget.initialAddress;
-  }
-
-  double get subtotal => widget.items.fold<double>(
-        0,
-        (sum, item) => sum + item.product.price * item.quantity,
-      );
-
-  double get discount =>
-      couponApplied ? subtotal * .10 : 0;
-
-  double get total => subtotal - discount;
-
-  void applyCoupon() {
-    if (couponController.text.trim().toUpperCase() == 'WELCOME10') {
-      setState(() => couponApplied = true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('10% discount applied!')),
-      );
-    } else {
-      setState(() => couponApplied = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid coupon code')),
-      );
-    }
-  }
-
-  void saveAddress() {
-    final value = newAddress.text.trim();
-
-    if (value.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Address লিখুন।')),
-      );
-      return;
-    }
-
-    widget.onSaveAddress(value);
-
-    setState(() {
-      if (!savedAddresses.contains(value)) {
-        savedAddresses.add(value);
-      }
-      selectedAddress = value;
-      newAddress.clear();
-    });
-  }
-
-  void confirmOrder() {
-    if (selectedAddress.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Delivery Address নির্বাচন করুন।')),
-      );
-      return;
-    }
-
-    widget.onPlaceOrder(selectedAddress, total);
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        backgroundColor: panel,
-        title: const Text(
-          'Order Successful!',
-          style: TextStyle(color: gold),
+    return Card(
+      color: panel,
+      child: ListTile(
+        leading: Text(
+          item.product.image,
+          style: const TextStyle(fontSize: 32),
         ),
-        content: const Text(
-          'Your order has been placed successfully.',
-          style: TextStyle(color: cream),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context, true);
-            },
-            child: const Text(
-              'DONE',
-              style: TextStyle(color: gold),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    newAddress.dispose();
-    couponController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('CHECKOUT')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(15),
-        child: Column(
+        title: Text(item.product.name),
+        subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            sectionTitle('Order Summary'),
-
-            ...widget.items.map((item) {
-              return goldCard(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
-                    children: [
-                      Text(
-                        item.product.image,
-                        style: const TextStyle(fontSize: 30),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.product.name,
-                              style: const TextStyle(color: cream),
-                            ),
-                            Text(
-                              '${item.variation} × ${item.quantity}',
-                              style: const TextStyle(color: gold),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        '৳${(item.product.price * item.quantity).toStringAsFixed(0)}',
-                        style: const TextStyle(color: gold),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-
-            sectionTitle('Delivery Address'),
-
-            if (savedAddresses.isEmpty)
-              const Text(
-                'No saved address. Add your address below.',
-                style: TextStyle(color: Colors.grey),
-              ),
-
-            ...savedAddresses.map((address) {
-              return RadioListTile<String>(
-                value: address,
-                groupValue: selectedAddress,
-                activeColor: gold,
-                title: Text(
-                  address,
-                  style: const TextStyle(color: cream),
-                ),
-                onChanged: (value) {
-                  setState(() => selectedAddress = value ?? '');
-                },
-              );
-            }),
-
-            appInput(
-              newAddress,
-              'Enter New Delivery Address',
-              Icons.location_on,
-            ),
-            goldButton('SAVE ADDRESS', saveAddress),
-
-            sectionTitle('Coupon Code'),
-
+            Text('${item.variation} • ৳${item.product.price.toStringAsFixed(0)}'),
             Row(
               children: [
-                Expanded(
-                  child: appInput(
-                    couponController,
-                    'WELCOME10',
-                    Icons.discount,
-                  ),
+                IconButton(
+                  onPressed: onMinus,
+                  icon: const Icon(Icons.remove_circle_outline, color: gold),
                 ),
-                const SizedBox(width: 8),
-                goldButton(
-                  'APPLY',
-                  applyCoupon,
-                  expanded: false,
+                Text('${item.quantity}'),
+                IconButton(
+                  onPressed: onPlus,
+                  icon: const Icon(Icons.add_circle_outline, color: gold),
                 ),
               ],
-            ),
-
-            sectionTitle('Payment Method'),
-
-            ...[
-              'Cash on Delivery',
-              'Online Payment (Demo)',
-            ].map((method) {
-              return RadioListTile<String>(
-                value: method,
-                groupValue: paymentMethod,
-                activeColor: gold,
-                title: Text(
-                  method,
-                  style: const TextStyle(color: cream),
-                ),
-                onChanged: (value) {
-                  setState(() => paymentMethod = value ?? method);
-                },
-              );
-            }),
-
-            sectionTitle('Payment Summary'),
-
-            goldCard(
-              child: Column(
-                children: [
-                  summaryRow('Subtotal', subtotal),
-                  summaryRow('Discount', -discount),
-                  const Divider(color: gold),
-                  summaryRow('Total', total, bold: true),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            goldButton(
-              'CONFIRM ORDER',
-              confirmOrder,
-              icon: Icons.check_circle,
-            ),
-
-            const SizedBox(height: 20),
-            const Text(
-              'Demo checkout: connect a real payment gateway and backend before accepting live payments.',
-              style: TextStyle(color: Colors.grey, fontSize: 11),
             ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget summaryRow(String label, double amount, {bool bold = false}) {
+class YourChoicesFooter extends StatelessWidget {
+  const YourChoicesFooter({super.key});
+
+  Widget contactRow(IconData icon, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.only(bottom: 13),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: bold ? gold : cream,
-              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+          Icon(icon, color: gold, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: SelectableText(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+              ),
             ),
           ),
-          Text(
-            '৳${amount.toStringAsFixed(0)}',
+        ],
+      ),
+    );
+  }
+
+  Widget footerSection(String title, List<String> items) {
+    return ExpansionTile(
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: gold,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      iconColor: gold,
+      collapsedIconColor: gold,
+      children: items
+          .map(
+            (item) => ListTile(
+              dense: true,
+              title: Text(
+                item,
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: const BoxDecoration(
+        color: black,
+        border: Border(top: BorderSide(color: gold)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'YOUR CHOICES',
             style: TextStyle(
               color: gold,
-              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-              fontSize: bold ? 20 : 14,
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Discover Quality Products at Affordable Prices with Easy Ordering and Reliable Home Delivery Across Bangladesh.',
+            style: TextStyle(color: Colors.white70),
+          ),
+          const SizedBox(height: 22),
+          Text(
+            tr('যোগাযোগের তথ্য', 'CONTACT INFORMATION'),
+            style: const TextStyle(
+              color: gold,
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 13),
+          contactRow(Icons.email_outlined, shopEmail),
+          contactRow(Icons.phone_outlined, shopPhone),
+          contactRow(Icons.chat_outlined, shopWhatsApp),
+          contactRow(Icons.location_on_outlined, shopAddress),
+          const Divider(color: gold, height: 30),
+          footerSection(
+            tr('কাস্টমার সার্ভিস', 'Customer Service'),
+            [
+              'FAQ',
+              'Order Tracking',
+              'Delivery Information',
+              'Return & Refund Policy',
+              'Contact Support',
+            ],
+          ),
+          footerSection(
+            tr('কোম্পানি তথ্য', 'Company Information'),
+            [
+              'About Us',
+              'Privacy Policy',
+              'Terms & Conditions',
+            ],
+          ),
+          footerSection(
+            tr('পেমেন্ট তথ্য', 'Payment Information'),
+            [
+              'Cash on Delivery',
+              'Online Payment - Coming Soon',
+            ],
+          ),
+          const Divider(color: gold, height: 30),
+          const Center(
+            child: Text(
+              'Facebook  •  Instagram  •  YouTube',
+              style: TextStyle(color: lightGold),
+            ),
+          ),
+          const SizedBox(height: 15),
+          const Center(
+            child: Text(
+              '© 2026 Your Choices. All Rights Reserved.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: lightGold,
+                fontSize: 12,
+              ),
             ),
           ),
         ],
@@ -2161,244 +2175,169 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 }
 
-// ================= PROFILE PAGE =================
-
-class ProfilePage extends StatelessWidget {
-  final bool loggedIn;
-  final String customerName;
-  final List<ShopOrder> orders;
-  final Future<bool> Function() onLogin;
-  final VoidCallback onLogout;
-
-  const ProfilePage({
-    super.key,
-    required this.loggedIn,
-    required this.customerName,
-    required this.orders,
-    required this.onLogin,
-    required this.onLogout,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(15),
-      children: [
-        goldCard(
-          child: Column(
-            children: [
-              const CircleAvatar(
-                radius: 38,
-                backgroundColor: gold,
-                child: Icon(Icons.person, color: black, size: 45),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                loggedIn ? customerName : 'Welcome Guest',
-                style: const TextStyle(
-                  color: gold,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (!loggedIn)
-                goldButton(
-                  'LOGIN / REGISTER',
-                  () => onLogin(),
-                )
-              else
-                goldButton('LOGOUT', onLogout),
-            ],
-          ),
-        ),
-
-        sectionTitle('My Account'),
-
-        ListTile(
-          leading: const Icon(Icons.shopping_bag, color: gold),
-          title: const Text('My Orders'),
-          trailing: Text(
-            '${orders.length}',
-            style: const TextStyle(color: gold),
-          ),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => OrdersPage(orders: orders),
-              ),
-            );
-          },
-        ),
-
-        const ListTile(
-          leading: Icon(Icons.location_on, color: gold),
-          title: Text('Delivery Address'),
-          subtitle: Text('Manage your address during checkout'),
-        ),
-
-        const ListTile(
-          leading: Icon(Icons.notifications, color: gold),
-          title: Text('Notifications'),
-          subtitle: Text('Demo notification section'),
-        ),
-
-        const ListTile(
-          leading: Icon(Icons.support_agent, color: gold),
-          title: Text('Customer Support'),
-          subtitle: Text('Support contact integration pending'),
-        ),
-
-        const Divider(color: gold),
-
-        const Center(
-          child: Text(
-            'YOUR CHOICES',
-            style: TextStyle(
-              color: gold,
-              letterSpacing: 3,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ================= ORDERS PAGE =================
-
-class OrdersPage extends StatelessWidget {
-  final List<ShopOrder> orders;
-
-  const OrdersPage({super.key, required this.orders});
+class SupportPage extends StatelessWidget {
+  const SupportPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('MY ORDERS')),
-      body: orders.isEmpty
-          ? const Center(
-              child: Text(
-                'No Orders Yet',
-                style: TextStyle(color: cream, fontSize: 18),
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(14),
-              itemCount: orders.length,
-              itemBuilder: (context, index) {
-                final order = orders[index];
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: goldCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          order.id,
-                          style: const TextStyle(
-                            color: gold,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          order.date,
-                          style: const TextStyle(color: Colors.grey),
-                        ),
-                        const Divider(color: gold),
-                        ...order.items.map(
-                          (item) => Padding(
-                            padding: const EdgeInsets.only(bottom: 5),
-                            child: Text(
-                              item,
-                              style: const TextStyle(color: cream),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Address: ${order.address}',
-                          style: const TextStyle(color: cream),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Status: ${order.status}',
-                          style: const TextStyle(
-                            color: Colors.orangeAccent,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Total: ৳${order.total.toStringAsFixed(0)}',
-                          style: const TextStyle(
-                            color: gold,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'Order Tracking',
-                          style: TextStyle(color: gold),
-                        ),
-                        const SizedBox(height: 8),
-                        const Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            TrackingStep(
-                              icon: Icons.receipt_long,
-                              label: 'Placed',
-                            ),
-                            TrackingStep(
-                              icon: Icons.inventory,
-                              label: 'Processing',
-                            ),
-                            TrackingStep(
-                              icon: Icons.local_shipping,
-                              label: 'Shipping',
-                            ),
-                            TrackingStep(
-                              icon: Icons.check_circle,
-                              label: 'Delivered',
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
+      appBar: AppBar(title: Text(tr('কাস্টমার সাপোর্ট', 'Customer Support'))),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const YourChoicesFooter(),
+        ],
+      ),
     );
   }
 }
 
-class TrackingStep extends StatelessWidget {
-  final IconData icon;
-  final String label;
+class AboutPage extends StatelessWidget {
+  const AboutPage({super.key});
 
-  const TrackingStep({
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('আমাদের সম্পর্কে', 'About Us'))),
+      body: const Padding(
+        padding: EdgeInsets.all(24),
+        child: Text(
+          'Discover quality products at affordable prices with easy ordering and reliable home delivery across Bangladesh.',
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+}
+
+class EmptyPage extends StatelessWidget {
+  final IconData icon;
+  final String title, subtitle;
+
+  const EmptyPage({
     super.key,
     required this.icon,
-    required this.label,
+    required this.title,
+    required this.subtitle,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Icon(icon, color: gold, size: 21),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(color: cream, fontSize: 9),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: gold, size: 65),
+            const SizedBox(height: 15),
+            Text(
+              title,
+              style: const TextStyle(
+                color: gold,
+                fontSize: 21,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(subtitle, textAlign: TextAlign.center),
+          ],
         ),
-      ],
+      ),
     );
   }
+}
+
+class SectionTitle extends StatelessWidget {
+  final String title;
+
+  const SectionTitle(this.title, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      title,
+      style: const TextStyle(
+        color: gold,
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+}
+
+Widget appInput(
+  TextEditingController controller,
+  String label,
+  IconData icon, {
+  bool obscure = false,
+  Widget? suffix,
+}) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      controller: controller,
+      obscureText: obscure,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: gold),
+        suffixIcon: suffix,
+        filled: true,
+        fillColor: black,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: gold.withOpacity(.35)),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget goldButton(String label, VoidCallback? onPressed) {
+  return SizedBox(
+    width: double.infinity,
+    child: ElevatedButton(
+      onPressed: onPressed,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: gold,
+        foregroundColor: black,
+        disabledBackgroundColor: Colors.grey,
+        padding: const EdgeInsets.symmetric(vertical: 15),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+    ),
+  );
+}
+
+Widget summaryRow(
+  String label,
+  double value, {
+  bool bold = false,
+}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label),
+        Text(
+          '৳${value.toStringAsFixed(0)}',
+          style: TextStyle(
+            color: gold,
+            fontSize: bold ? 20 : 15,
+            fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+      ],
+    ),
+  );
 }
