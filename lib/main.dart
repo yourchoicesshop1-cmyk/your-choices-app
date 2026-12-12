@@ -1,4 +1,4 @@
-import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 const black = Color(0xFF090909);
@@ -9,12 +9,13 @@ const cream = Color(0xFFFFF8E7);
 
 void main() => runApp(const YourChoicesApp());
 
+// -------------------- PRODUCT MODEL --------------------
+
 class Product {
   final int id;
   final String name, category, description, image;
-  final double price, oldPrice;
+  final double price, oldPrice, rating;
   final List<String> variations;
-  final double rating;
 
   const Product({
     required this.id,
@@ -54,62 +55,88 @@ class ShopOrder {
 
 const products = <Product>[
   Product(
-    id: 1, name: 'Premium Smart Watch',
-    category: 'Watches', price: 1850, oldPrice: 2400,
+    id: 1,
+    name: 'Premium Smart Watch',
+    category: 'Watches',
+    price: 1850,
+    oldPrice: 2400,
     image: '⌚',
     description: 'Premium smart watch with stylish design and useful features.',
     variations: ['Black', 'Gold', 'Silver'],
   ),
   Product(
-    id: 2, name: 'Wireless Bluetooth Earbuds',
-    category: 'Electronics', price: 1250, oldPrice: 1650,
+    id: 2,
+    name: 'Wireless Bluetooth Earbuds',
+    category: 'Electronics',
+    price: 1250,
+    oldPrice: 1650,
     image: '🎧',
     description: 'Comfortable wireless earbuds with clear sound.',
     variations: ['White', 'Black'],
   ),
   Product(
-    id: 3, name: 'Luxury Handbag',
-    category: 'Fashion', price: 2200, oldPrice: 2800,
+    id: 3,
+    name: 'Luxury Handbag',
+    category: 'Fashion',
+    price: 2200,
+    oldPrice: 2800,
     image: '👜',
     description: 'Elegant handbag for everyday and special occasions.',
     variations: ['Black', 'Brown', 'Cream'],
   ),
   Product(
-    id: 4, name: 'Skin Care Beauty Set',
-    category: 'Beauty', price: 1550, oldPrice: 1900,
+    id: 4,
+    name: 'Skin Care Beauty Set',
+    category: 'Beauty',
+    price: 1550,
+    oldPrice: 1900,
     image: '🧴',
     description: 'A beautiful skincare set for your daily routine.',
     variations: ['Set A', 'Set B'],
   ),
   Product(
-    id: 5, name: 'Fast Charging Adapter',
-    category: 'Electronics', price: 650, oldPrice: 850,
+    id: 5,
+    name: 'Fast Charging Adapter',
+    category: 'Electronics',
+    price: 650,
+    oldPrice: 850,
     image: '🔌',
     description: 'Compact fast charging adapter.',
     variations: ['White', 'Black'],
   ),
   Product(
-    id: 6, name: 'Classic Sunglasses',
-    category: 'Fashion', price: 950, oldPrice: 1250,
+    id: 6,
+    name: 'Classic Sunglasses',
+    category: 'Fashion',
+    price: 950,
+    oldPrice: 1250,
     image: '🕶️',
     description: 'Classic sunglasses with a modern look.',
     variations: ['Black', 'Brown'],
   ),
   Product(
-    id: 7, name: 'Wireless Headphones',
-    category: 'Electronics', price: 1750, oldPrice: 2200,
+    id: 7,
+    name: 'Wireless Headphones',
+    category: 'Electronics',
+    price: 1750,
+    oldPrice: 2200,
     image: '🎧',
     description: 'Wireless headphones for music and calls.',
     variations: ['Black', 'Blue'],
   ),
   Product(
-    id: 8, name: 'Elegant Ladies Watch',
-    category: 'Watches', price: 1450, oldPrice: 1850,
+    id: 8,
+    name: 'Elegant Ladies Watch',
+    category: 'Watches',
+    price: 1450,
+    oldPrice: 1850,
     image: '⌚',
     description: 'Elegant watch with a premium appearance.',
     variations: ['Gold', 'Silver'],
   ),
 ];
+
+// -------------------- APP ROOT --------------------
 
 class YourChoicesApp extends StatefulWidget {
   const YourChoicesApp({super.key});
@@ -129,11 +156,6 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
   final List<ShopOrder> orders = [];
   final List<String> addresses = [];
   String defaultAddress = '';
-  String coupon = '';
-
-  double get subtotal => cart.fold(
-    0, (sum, item) => sum + item.product.price * item.quantity,
-  );
 
   int get cartCount =>
       cart.fold(0, (sum, item) => sum + item.quantity);
@@ -142,6 +164,7 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
     final index = cart.indexWhere(
       (e) => e.product.id == p.id && e.variation == variation,
     );
+
     setState(() {
       if (index >= 0) {
         cart[index].quantity += qty;
@@ -154,7 +177,9 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
   void changeQty(int index, int amount) {
     setState(() {
       cart[index].quantity += amount;
-      if (cart[index].quantity <= 0) cart.removeAt(index);
+      if (cart[index].quantity <= 0) {
+        cart.removeAt(index);
+      }
     });
   }
 
@@ -186,41 +211,51 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
     });
   }
 
-  void placeOrder({
-    required List<CartItem> items,
-    required String address,
-    required double total,
-  }) {
-    setState(() {
-      orders.insert(0, ShopOrder(
-        id: 'YC${DateTime.now().millisecondsSinceEpoch}',
-        date: DateTime.now().toString().substring(0, 16),
-        address: address,
-        status: 'Pending',
-        total: total,
-        items: items.map((e) =>
-          '${e.product.name} (${e.variation}) × ${e.quantity}'
-        ).toList(),
-      ));
-    });
-  }
-
   Future<bool> requestLogin() async {
     if (loggedIn) return true;
+
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => AuthPage(onSuccess: signIn),
       ),
     );
+
     return result == true && loggedIn;
   }
 
-  void openCheckout(List<CartItem> items, {bool fromCart = false}) async {
+  void placeOrder({
+    required List<CartItem> items,
+    required String address,
+    required double total,
+  }) {
+    setState(() {
+      orders.insert(
+        0,
+        ShopOrder(
+          id: 'YC${DateTime.now().millisecondsSinceEpoch}',
+          date: DateTime.now().toString().substring(0, 16),
+          address: address,
+          status: 'Pending',
+          total: total,
+          items: items
+              .map((e) =>
+                  '${e.product.name} (${e.variation}) × ${e.quantity}')
+              .toList(),
+        ),
+      );
+    });
+  }
+
+  Future<void> openCheckout(
+    List<CartItem> items, {
+    bool fromCart = false,
+  }) async {
     if (!loggedIn) {
       final ok = await requestLogin();
       if (!ok || !mounted) return;
     }
+
     if (!mounted) return;
 
     final checkoutItems = items
@@ -236,7 +271,9 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
           initialAddress: defaultAddress,
           onSaveAddress: (value) {
             setState(() {
-              if (!addresses.contains(value)) addresses.add(value);
+              if (!addresses.contains(value)) {
+                addresses.add(value);
+              }
               defaultAddress = value;
             });
           },
@@ -246,6 +283,7 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
               address: address,
               total: total,
             );
+
             if (fromCart) {
               setState(() => cart.clear());
             }
@@ -306,6 +344,8 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
   }
 }
 
+// -------------------- STORE PAGE --------------------
+
 class StorePage extends StatefulWidget {
   final bool loggedIn;
   final String customerName;
@@ -313,6 +353,7 @@ class StorePage extends StatefulWidget {
   final int cartCount;
   final Set<int> wishlist;
   final List<ShopOrder> orders;
+
   final Function(Product, String, int) onAdd;
   final Function(int, int) onQty;
   final Function(Product) onWishlist;
@@ -351,9 +392,12 @@ class _StorePageState extends State<StorePage> {
   @override
   void initState() {
     super.initState();
+
     Future.delayed(const Duration(seconds: 6), () {
       if (!mounted || widget.loggedIn || popupShown) return;
+
       popupShown = true;
+
       showDialog(
         context: context,
         barrierDismissible: true,
@@ -368,13 +412,19 @@ class _StorePageState extends State<StorePage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.workspace_premium, color: gold, size: 45),
+                const Icon(
+                  Icons.workspace_premium,
+                  color: gold,
+                  size: 45,
+                ),
                 const SizedBox(height: 12),
                 const Text(
                   'WELCOME TO YOUR CHOICES',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: gold, fontWeight: FontWeight.bold, fontSize: 18,
+                    color: gold,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -383,14 +433,19 @@ class _StorePageState extends State<StorePage> {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 18),
-                goldButton('Login / Register', () async {
-                  Navigator.pop(dialogContext);
-                  await widget.onLogin();
-                }),
+                goldButton(
+                  'Login / Register',
+                  () async {
+                    Navigator.pop(dialogContext);
+                    await widget.onLogin();
+                  },
+                ),
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Maybe Later',
-                      style: TextStyle(color: lightGold)),
+                  child: const Text(
+                    'Maybe Later',
+                    style: TextStyle(color: lightGold),
+                  ),
                 ),
               ],
             ),
@@ -414,7 +469,9 @@ class _StorePageState extends State<StorePage> {
         title: const Text(
           'YOUR CHOICES',
           style: TextStyle(
-            color: gold, letterSpacing: 2, fontWeight: FontWeight.bold,
+            color: gold,
+            letterSpacing: 2,
+            fontWeight: FontWeight.bold,
           ),
         ),
         actions: [
@@ -429,7 +486,10 @@ class _StorePageState extends State<StorePage> {
             icon: Badge(
               label: Text('${widget.cartCount}'),
               isLabelVisible: widget.cartCount > 0,
-              child: const Icon(Icons.shopping_bag_outlined, color: gold),
+              child: const Icon(
+                Icons.shopping_bag_outlined,
+                color: gold,
+              ),
             ),
           ),
           IconButton(
@@ -443,21 +503,25 @@ class _StorePageState extends State<StorePage> {
       body: pages[tab],
       bottomNavigationBar: NavigationBar(
         backgroundColor: panel,
-        indicatorColor: gold.withValues(alpha: .18),
+        indicatorColor: gold.withOpacity(.18),
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined), label: 'Home',
+            icon: Icon(Icons.home_outlined),
+            label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.shopping_cart_outlined), label: 'Cart',
+            icon: Icon(Icons.shopping_cart_outlined),
+            label: 'Cart',
           ),
           NavigationDestination(
-            icon: Icon(Icons.favorite_border), label: 'Wishlist',
+            icon: Icon(Icons.favorite_border),
+            label: 'Wishlist',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline), label: 'Profile',
+            icon: Icon(Icons.person_outline),
+            label: 'Profile',
           ),
         ],
       ),
@@ -466,7 +530,8 @@ class _StorePageState extends State<StorePage> {
 
   Widget homePage() {
     final shown = products.where((p) {
-      final matchesCategory = category == 'All' || p.category == category;
+      final matchesCategory =
+          category == 'All' || p.category == category;
       final matchesSearch =
           p.name.toLowerCase().contains(search.toLowerCase());
       return matchesCategory && matchesSearch;
@@ -480,22 +545,36 @@ class _StorePageState extends State<StorePage> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             gradient: const LinearGradient(
-              colors: [Color(0xFF29200D), Color(0xFF100F0B)],
+              colors: [
+                Color(0xFF29200D),
+                Color(0xFF100F0B),
+              ],
             ),
-            border: Border.all(color: gold.withValues(alpha: .65)),
+            border: Border.all(color: gold.withOpacity(.65)),
           ),
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('DISCOVER YOUR STYLE',
-                  style: TextStyle(color: lightGold, letterSpacing: 2)),
+              Text(
+                'DISCOVER YOUR STYLE',
+                style: TextStyle(
+                  color: lightGold,
+                  letterSpacing: 2,
+                ),
+              ),
               SizedBox(height: 10),
-              Text('Luxury Shopping',
-                  style: TextStyle(
-                    fontSize: 27, fontWeight: FontWeight.bold, color: gold,
-                  )),
+              Text(
+                'Luxury Shopping',
+                style: TextStyle(
+                  fontSize: 27,
+                  fontWeight: FontWeight.bold,
+                  color: gold,
+                ),
+              ),
               SizedBox(height: 5),
-              Text('Quality products. Easy ordering. Reliable delivery.'),
+              Text(
+                'Quality products. Easy ordering. Reliable delivery.',
+              ),
             ],
           ),
         ),
@@ -521,34 +600,45 @@ class _StorePageState extends State<StorePage> {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              'All', 'Electronics', 'Fashion', 'Watches', 'Beauty',
-            ].map((c) => Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(c),
-                selected: category == c,
-                selectedColor: gold,
-                labelStyle: TextStyle(
-                  color: category == c ? black : cream,
+              'All',
+              'Electronics',
+              'Fashion',
+              'Watches',
+              'Beauty',
+            ].map((c) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(c),
+                  selected: category == c,
+                  selectedColor: gold,
+                  labelStyle: TextStyle(
+                    color: category == c ? black : cream,
+                  ),
+                  onSelected: (_) {
+                    setState(() => category = c);
+                  },
                 ),
-                onSelected: (_) => setState(() => category = c),
-              ),
-            )).toList(),
+              );
+            }).toList(),
           ),
         ),
         const SizedBox(height: 18),
         const SectionTitle('Featured Products'),
         const SizedBox(height: 10),
         if (shown.isEmpty)
-          const Center(child: Padding(
-            padding: EdgeInsets.all(25),
-            child: Text('No products found.'),
-          )),
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(25),
+              child: Text('No products found.'),
+            ),
+          ),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: shown.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate:
+              const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             childAspectRatio: .68,
             crossAxisSpacing: 12,
@@ -559,7 +649,11 @@ class _StorePageState extends State<StorePage> {
             isFavorite: widget.wishlist.contains(shown[i].id),
             onFavorite: () => widget.onWishlist(shown[i]),
             onTap: () => openDetails(shown[i]),
-            onAdd: () => widget.onAdd(shown[i], shown[i].variations.first, 1),
+            onAdd: () => widget.onAdd(
+              shown[i],
+              shown[i].variations.first,
+              1,
+            ),
           ),
         ),
       ],
@@ -567,16 +661,19 @@ class _StorePageState extends State<StorePage> {
   }
 
   void openDetails(Product p) {
-    Navigator.push(context, MaterialPageRoute(
-      builder: (_) => ProductDetailsPage(
-        product: p,
-        isFavorite: widget.wishlist.contains(p.id),
-        onWishlist: () => widget.onWishlist(p),
-        onAdd: widget.onAdd,
-        onBuyNow: widget.onBuyNow,
-        onOpenProduct: openDetails,
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDetailsPage(
+          product: p,
+          isFavorite: widget.wishlist.contains(p.id),
+          onWishlist: () => widget.onWishlist(p),
+          onAdd: widget.onAdd,
+          onBuyNow: widget.onBuyNow,
+          onOpenProduct: openDetails,
+        ),
       ),
-    ));
+    );
   }
 
   Widget cartPage() {
@@ -587,9 +684,12 @@ class _StorePageState extends State<StorePage> {
         subtitle: 'Add products to your cart to see them here.',
       );
     }
+
     final total = widget.cart.fold<double>(
-      0, (s, e) => s + e.product.price * e.quantity,
+      0,
+      (s, e) => s + e.product.price * e.quantity,
     );
+
     return ListView(
       padding: const EdgeInsets.all(15),
       children: [
@@ -603,16 +703,27 @@ class _StorePageState extends State<StorePage> {
           );
         }),
         const SizedBox(height: 14),
-        Text('Subtotal: ৳${total.toStringAsFixed(0)}',
-            style: const TextStyle(color: gold, fontSize: 20)),
+        Text(
+          'Subtotal: ৳${total.toStringAsFixed(0)}',
+          style: const TextStyle(
+            color: gold,
+            fontSize: 20,
+          ),
+        ),
         const SizedBox(height: 14),
-        goldButton('Proceed to Checkout', widget.onCartCheckout),
+        goldButton(
+          'Proceed to Checkout',
+          widget.onCartCheckout,
+        ),
       ],
     );
   }
 
   Widget wishlistPage() {
-    final saved = products.where((p) => widget.wishlist.contains(p.id)).toList();
+    final saved = products
+        .where((p) => widget.wishlist.contains(p.id))
+        .toList();
+
     if (saved.isEmpty) {
       return const EmptyPage(
         icon: Icons.favorite_border,
@@ -620,10 +731,12 @@ class _StorePageState extends State<StorePage> {
         subtitle: 'Save products you like.',
       );
     }
+
     return GridView.builder(
       padding: const EdgeInsets.all(14),
       itemCount: saved.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate:
+          const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         childAspectRatio: .68,
         crossAxisSpacing: 12,
@@ -634,7 +747,11 @@ class _StorePageState extends State<StorePage> {
         isFavorite: true,
         onFavorite: () => widget.onWishlist(saved[i]),
         onTap: () => openDetails(saved[i]),
-        onAdd: () => widget.onAdd(saved[i], saved[i].variations.first, 1),
+        onAdd: () => widget.onAdd(
+          saved[i],
+          saved[i].variations.first,
+          1,
+        ),
       ),
     );
   }
@@ -643,33 +760,59 @@ class _StorePageState extends State<StorePage> {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        const Icon(Icons.account_circle, color: gold, size: 75),
+        const Icon(
+          Icons.account_circle,
+          color: gold,
+          size: 75,
+        ),
         const SizedBox(height: 10),
-        Center(child: Text(
-          widget.loggedIn ? widget.customerName : 'Welcome Guest',
-          style: const TextStyle(color: gold, fontSize: 22),
-        )),
+        Center(
+          child: Text(
+            widget.loggedIn ? widget.customerName : 'Welcome Guest',
+            style: const TextStyle(
+              color: gold,
+              fontSize: 22,
+            ),
+          ),
+        ),
         const SizedBox(height: 20),
         if (!widget.loggedIn)
-          goldButton('Login / Register', () => widget.onLogin()),
+          goldButton(
+            'Login / Register',
+            () => widget.onLogin(),
+          ),
         if (widget.loggedIn) ...[
           ListTile(
-            leading: const Icon(Icons.email_outlined, color: gold),
+            leading: const Icon(
+              Icons.email_outlined,
+              color: gold,
+            ),
             title: Text(widget.customerName),
             subtitle: const Text('Your account'),
           ),
           ListTile(
-            leading: const Icon(Icons.receipt_long, color: gold),
+            leading: const Icon(
+              Icons.receipt_long,
+              color: gold,
+            ),
             title: const Text('My Orders'),
-            onTap: () => Navigator.push(context, MaterialPageRoute(
-              builder: (_) => OrdersPage(orders: widget.orders),
-            )),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => OrdersPage(orders: widget.orders),
+                ),
+              );
+            },
           ),
           goldButton('Logout', widget.onLogout),
         ],
         if (!widget.loggedIn)
           ListTile(
-            leading: const Icon(Icons.receipt_long, color: gold),
+            leading: const Icon(
+              Icons.receipt_long,
+              color: gold,
+            ),
             title: const Text('My Orders'),
             subtitle: const Text('Login to view your orders'),
             onTap: () => widget.onLogin(),
@@ -679,18 +822,7 @@ class _StorePageState extends State<StorePage> {
   }
 }
 
-class SectionTitle extends StatelessWidget {
-  final String title;
-  const SectionTitle(this.title, {super.key});
-
-  @override
-  Widget build(BuildContext context) => Text(
-    title,
-    style: const TextStyle(
-      color: gold, fontSize: 19, fontWeight: FontWeight.bold,
-    ),
-  );
-}
+// -------------------- PRODUCT CARD --------------------
 
 class ProductCard extends StatelessWidget {
   final Product product;
@@ -715,7 +847,7 @@ class ProductCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: panel,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: gold.withValues(alpha: .3)),
+          border: Border.all(color: gold.withOpacity(.3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -723,16 +855,21 @@ class ProductCard extends StatelessWidget {
             Expanded(
               child: Stack(
                 children: [
-                  Center(child: Text(
-                    product.image,
-                    style: const TextStyle(fontSize: 65),
-                  )),
+                  Center(
+                    child: Text(
+                      product.image,
+                      style: const TextStyle(fontSize: 65),
+                    ),
+                  ),
                   Positioned(
-                    right: 4, top: 4,
+                    right: 4,
+                    top: 4,
                     child: IconButton(
                       onPressed: onFavorite,
                       icon: Icon(
-                        isFavorite ? Icons.favorite : Icons.favorite_border,
+                        isFavorite
+                            ? Icons.favorite
+                            : Icons.favorite_border,
                         color: gold,
                       ),
                     ),
@@ -742,22 +879,37 @@ class ProductCard extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text(product.name, maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              child: Text(
+                product.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              child: Row(children: [
-                Text('৳${product.price.toStringAsFixed(0)}',
-                    style: const TextStyle(color: gold, fontSize: 16)),
-                const SizedBox(width: 7),
-                Text('৳${product.oldPrice.toStringAsFixed(0)}',
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 5,
+              ),
+              child: Row(
+                children: [
+                  Text(
+                    '৳${product.price.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      color: gold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    '৳${product.oldPrice.toStringAsFixed(0)}',
                     style: const TextStyle(
                       color: Colors.grey,
                       decoration: TextDecoration.lineThrough,
-                    )),
-              ]),
+                    ),
+                  ),
+                ],
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
@@ -776,6 +928,8 @@ class ProductCard extends StatelessWidget {
     );
   }
 }
+
+// -------------------- PRODUCT DETAILS --------------------
 
 class ProductDetailsPage extends StatefulWidget {
   final Product product;
@@ -796,13 +950,14 @@ class ProductDetailsPage extends StatefulWidget {
   });
 
   @override
-  State<ProductDetailsPage> createState() => _ProductDetailsPageState();
+  State<ProductDetailsPage> createState() =>
+      _ProductDetailsPageState();
 }
 
 class _ProductDetailsPageState extends State<ProductDetailsPage> {
   late String variation;
   int quantity = 1;
-  bool favorite = false;
+  late bool favorite;
 
   @override
   void initState() {
@@ -814,9 +969,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final p = widget.product;
-    final related = products.where(
-      (e) => e.category == p.category && e.id != p.id,
-    ).toList();
+
+    final related = products
+        .where((e) => e.category == p.category && e.id != p.id)
+        .toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Product Details')),
@@ -828,90 +984,132 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             decoration: BoxDecoration(
               color: panel,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: gold.withValues(alpha: .5)),
+              border: Border.all(color: gold.withOpacity(.5)),
             ),
-            child: Center(child: Text(
-              p.image, style: const TextStyle(fontSize: 110),
-            )),
+            child: Center(
+              child: Text(
+                p.image,
+                style: const TextStyle(fontSize: 110),
+              ),
+            ),
           ),
           const SizedBox(height: 15),
-          Text(p.name, style: const TextStyle(
-            fontSize: 23, color: gold, fontWeight: FontWeight.bold,
-          )),
+          Text(
+            p.name,
+            style: const TextStyle(
+              fontSize: 23,
+              color: gold,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 8),
-          Row(children: [
-            Text('৳${p.price.toStringAsFixed(0)}',
-                style: const TextStyle(fontSize: 22, color: gold)),
-            const SizedBox(width: 10),
-            Text('৳${p.oldPrice.toStringAsFixed(0)}',
+          Row(
+            children: [
+              Text(
+                '৳${p.price.toStringAsFixed(0)}',
+                style: const TextStyle(
+                  fontSize: 22,
+                  color: gold,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '৳${p.oldPrice.toStringAsFixed(0)}',
                 style: const TextStyle(
                   color: Colors.grey,
                   decoration: TextDecoration.lineThrough,
-                )),
-          ]),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
-          Text('⭐ ${p.rating}  •  In Stock',
-              style: const TextStyle(color: lightGold)),
+          Text(
+            '⭐ ${p.rating}  •  In Stock',
+            style: const TextStyle(color: lightGold),
+          ),
           const SizedBox(height: 20),
           const SectionTitle('Choose Variation'),
           const SizedBox(height: 8),
-          Wrap(spacing: 8, children: p.variations.map((v) =>
-            ChoiceChip(
-              label: Text(v),
-              selected: variation == v,
-              selectedColor: gold,
-              labelStyle: TextStyle(
-                color: variation == v ? black : cream,
-              ),
-              onSelected: (_) => setState(() => variation = v),
-            ),
-          ).toList()),
+          Wrap(
+            spacing: 8,
+            children: p.variations.map((v) {
+              return ChoiceChip(
+                label: Text(v),
+                selected: variation == v,
+                selectedColor: gold,
+                labelStyle: TextStyle(
+                  color: variation == v ? black : cream,
+                ),
+                onSelected: (_) => setState(() => variation = v),
+              );
+            }).toList(),
+          ),
           const SizedBox(height: 16),
           const SectionTitle('Quantity'),
-          Row(children: [
-            IconButton(
-              onPressed: () => setState(() {
-                if (quantity > 1) quantity--;
-              }),
-              icon: const Icon(Icons.remove_circle_outline, color: gold),
-            ),
-            Text('$quantity', style: const TextStyle(fontSize: 18)),
-            IconButton(
-              onPressed: () => setState(() => quantity++),
-              icon: const Icon(Icons.add_circle_outline, color: gold),
-            ),
-          ]),
+          Row(
+            children: [
+              IconButton(
+                onPressed: () {
+                  setState(() {
+                    if (quantity > 1) quantity--;
+                  });
+                },
+                icon: const Icon(
+                  Icons.remove_circle_outline,
+                  color: gold,
+                ),
+              ),
+              Text('$quantity', style: const TextStyle(fontSize: 18)),
+              IconButton(
+                onPressed: () => setState(() => quantity++),
+                icon: const Icon(
+                  Icons.add_circle_outline,
+                  color: gold,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
           const SectionTitle('Description'),
           Text(p.description),
           const SizedBox(height: 20),
-          Row(children: [
-            Expanded(child: OutlinedButton.icon(
-              onPressed: () {
-                widget.onWishlist();
-                setState(() => favorite = !favorite);
-              },
-              icon: Icon(
-                favorite ? Icons.favorite : Icons.favorite_border,
-                color: gold,
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    widget.onWishlist();
+                    setState(() => favorite = !favorite);
+                  },
+                  icon: Icon(
+                    favorite
+                        ? Icons.favorite
+                        : Icons.favorite_border,
+                    color: gold,
+                  ),
+                  label: const Text('Wishlist'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: gold,
+                    side: const BorderSide(color: gold),
+                  ),
+                ),
               ),
-              label: const Text('Wishlist'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: gold,
-                side: const BorderSide(color: gold),
+              const SizedBox(width: 8),
+              Expanded(
+                child: goldButton(
+                  'Add to Cart',
+                  () {
+                    widget.onAdd(p, variation, quantity);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Added to cart'),
+                      ),
+                    );
+                  },
+                ),
               ),
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: goldButton(
-              'Add to Cart',
-              () {
-                widget.onAdd(p, variation, quantity);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Added to cart')),
-                );
-              },
-            )),
-          ]),
+            ],
+          ),
           const SizedBox(height: 10),
           goldButton(
             'BUY NOW',
@@ -920,18 +1118,734 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
           const SizedBox(height: 25),
           const SectionTitle('Related Products'),
           const SizedBox(height: 10),
-          if (related.isEmpty) const Text('No related products available.'),
-          ...related.map((item) => ListTile(
-            tileColor: panel,
-            leading: Text(item.image, style: const TextStyle(fontSize: 30)),
-            title: Text(item.name),
-            subtitle: Text('৳${item.price.toStringAsFixed(0)}'),
-            trailing: const Icon(Icons.arrow_forward_ios,
-                color: gold, size: 16),
-            onTap: () => widget.onOpenProduct(item),
-          )),
+          if (related.isEmpty)
+            const Text('No related products available.'),
+          ...related.map(
+            (item) => ListTile(
+              tileColor: panel,
+              leading: Text(
+                item.image,
+                style: const TextStyle(fontSize: 30),
+              ),
+              title: Text(item.name),
+              subtitle: Text('৳${item.price.toStringAsFixed(0)}'),
+              trailing: const Icon(
+                Icons.arrow_forward_ios,
+                color: gold,
+                size: 16,
+              ),
+              onTap: () => widget.onOpenProduct(item),
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+// -------------------- LOGIN / REGISTRATION --------------------
+
+class AuthPage extends StatefulWidget {
+  final Function(String, String, String) onSuccess;
+
+  const AuthPage({
+    super.key,
+    required this.onSuccess,
+  });
+
+  @override
+  State<AuthPage> createState() => _AuthPageState();
+}
+
+class _AuthPageState extends State<AuthPage> {
+  bool registering = false;
+  bool otpStep = false;
+
+  final name = TextEditingController();
+  final email = TextEditingController();
+  final mobile = TextEditingController();
+  final password = TextEditingController();
+  final otp = TextEditingController();
+
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  void continueAuth() {
+    if (email.text.trim().isEmpty || password.text.isEmpty) {
+      showMessage('Please enter email and password.');
+      return;
+    }
+
+    if (registering && name.text.trim().isEmpty) {
+      showMessage('Please enter your name.');
+      return;
+    }
+
+    if (registering && mobile.text.trim().isEmpty) {
+      showMessage('Please enter your phone number.');
+      return;
+    }
+
+    if (registering) {
+      setState(() => otpStep = true);
+      showMessage('Demo OTP sent: 123456');
+    } else {
+      widget.onSuccess(
+        email.text.split('@').first,
+        email.text.trim(),
+        mobile.text.trim(),
+      );
+      Navigator.pop(context, true);
+    }
+  }
+
+  void verifyOtp() {
+    if (otp.text.trim() != '123456') {
+      showMessage('Incorrect Demo OTP. Try 123456.');
+      return;
+    }
+
+    widget.onSuccess(
+      name.text.trim(),
+      email.text.trim(),
+      mobile.text.trim(),
+    );
+
+    Navigator.pop(context, true);
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    email.dispose();
+    mobile.dispose();
+    password.dispose();
+    otp.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          otpStep
+              ? 'OTP Verification'
+              : registering
+                  ? 'Create Account'
+                  : 'Login',
+        ),
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: panel,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: gold.withOpacity(.5)),
+            ),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.workspace_premium,
+                  color: gold,
+                  size: 65,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'YOUR CHOICES',
+                  style: TextStyle(
+                    color: gold,
+                    fontSize: 22,
+                    letterSpacing: 2,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                if (!otpStep) ...[
+                  if (registering)
+                    appInput(
+                      name,
+                      'Full Name',
+                      Icons.person_outline,
+                    ),
+                  appInput(
+                    email,
+                    'Email Address',
+                    Icons.email_outlined,
+                  ),
+                  if (registering)
+                    appInput(
+                      mobile,
+                      'Phone Number',
+                      Icons.phone_outlined,
+                    ),
+                  appInput(
+                    password,
+                    'Password',
+                    Icons.lock_outline,
+                    obscure: true,
+                  ),
+                  const SizedBox(height: 18),
+                  goldButton(
+                    registering ? 'REGISTER' : 'LOGIN',
+                    continueAuth,
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        registering = !registering;
+                      });
+                    },
+                    child: Text(
+                      registering
+                          ? 'Already have an account? Login'
+                          : 'Create a new account',
+                      style: const TextStyle(color: lightGold),
+                    ),
+                  ),
+                ] else ...[
+                  const Text(
+                    'Enter the 6-digit demo verification code.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  appInput(
+                    otp,
+                    'OTP Code',
+                    Icons.verified_user,
+                  ),
+                  const SizedBox(height: 18),
+                  goldButton('VERIFY OTP', verifyOtp),
+                  TextButton(
+                    onPressed: () {
+                      setState(() => otpStep = false);
+                    },
+                    child: const Text(
+                      'Go Back',
+                      style: TextStyle(color: lightGold),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                const Text(
+                  'Demo mode: Real account authentication and OTP require Laravel API integration.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.grey,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// -------------------- CHECKOUT --------------------
+
+class CheckoutPage extends StatefulWidget {
+  final List<CartItem> items;
+  final List<String> addresses;
+  final String initialAddress;
+  final Function(String) onSaveAddress;
+  final Function(String, double) onPlaceOrder;
+
+  const CheckoutPage({
+    super.key,
+    required this.items,
+    required this.addresses,
+    required this.initialAddress,
+    required this.onSaveAddress,
+    required this.onPlaceOrder,
+  });
+
+  @override
+  State<CheckoutPage> createState() => _CheckoutPageState();
+}
+
+class _CheckoutPageState extends State<CheckoutPage> {
+  late List<String> savedAddresses;
+  late String selectedAddress;
+
+  final newAddress = TextEditingController();
+  final couponController = TextEditingController();
+
+  String payment = 'Cash on Delivery';
+  String couponMessage = '';
+  bool couponApplied = false;
+
+  double get subtotal => widget.items.fold(
+        0,
+        (s, e) => s + e.product.price * e.quantity,
+      );
+
+  double get discount => couponApplied ? subtotal * .10 : 0;
+
+  double get total => subtotal - discount;
+
+  @override
+  void initState() {
+    super.initState();
+    savedAddresses = List<String>.from(widget.addresses);
+    selectedAddress = widget.initialAddress;
+  }
+
+  void addAddress() {
+    final value = newAddress.text.trim();
+
+    if (value.isEmpty) return;
+
+    setState(() {
+      if (!savedAddresses.contains(value)) {
+        savedAddresses.add(value);
+      }
+      selectedAddress = value;
+    });
+
+    widget.onSaveAddress(value);
+    newAddress.clear();
+  }
+
+  void applyCoupon() {
+    setState(() {
+      if (couponController.text.trim().toUpperCase() ==
+          'WELCOME10') {
+        couponApplied = true;
+        couponMessage = '10% discount applied!';
+      } else {
+        couponApplied = false;
+        couponMessage = 'Invalid coupon code.';
+      }
+    });
+  }
+
+  void confirmOrder() {
+    if (selectedAddress.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please add a delivery address.'),
+        ),
+      );
+      return;
+    }
+
+    widget.onPlaceOrder(selectedAddress, total);
+    Navigator.pop(context, true);
+  }
+
+  @override
+  void dispose() {
+    newAddress.dispose();
+    couponController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Checkout')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const SectionTitle('Order Summary'),
+          const SizedBox(height: 10),
+          ...widget.items.map(
+            (item) => ListTile(
+              tileColor: panel,
+              leading: Text(
+                item.product.image,
+                style: const TextStyle(fontSize: 28),
+              ),
+              title: Text(item.product.name),
+              subtitle: Text(
+                '${item.variation} • Qty: ${item.quantity}',
+              ),
+              trailing: Text(
+                '৳${(item.product.price * item.quantity).toStringAsFixed(0)}',
+                style: const TextStyle(color: gold),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const SectionTitle('Delivery Address'),
+          const SizedBox(height: 8),
+          if (savedAddresses.isEmpty)
+            const Text(
+              'No saved address yet. Add your delivery address.',
+            ),
+          ...savedAddresses.map(
+            (address) => RadioListTile<String>(
+              value: address,
+              groupValue: selectedAddress,
+              activeColor: gold,
+              title: Text(address),
+              onChanged: (v) {
+                setState(() => selectedAddress = v ?? '');
+              },
+            ),
+          ),
+          TextField(
+            controller: newAddress,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Add delivery address',
+              hintText: 'House, road, area, district, Bangladesh',
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: addAddress,
+            child: const Text(
+              'SAVE ADDRESS',
+              style: TextStyle(color: gold),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const SectionTitle('Coupon Code'),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: couponController,
+                  decoration: const InputDecoration(
+                    hintText: 'Try WELCOME10',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: applyCoupon,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: gold,
+                  foregroundColor: black,
+                ),
+                child: const Text('APPLY'),
+              ),
+            ],
+          ),
+          if (couponMessage.isNotEmpty)
+            Text(
+              couponMessage,
+              style: TextStyle(
+                color: couponApplied
+                    ? Colors.green
+                    : Colors.redAccent,
+              ),
+            ),
+          const SizedBox(height: 20),
+          const SectionTitle('Payment Method'),
+          RadioListTile<String>(
+            value: 'Cash on Delivery',
+            groupValue: payment,
+            activeColor: gold,
+            title: const Text('Cash on Delivery'),
+            onChanged: (v) {
+              setState(() => payment = v!);
+            },
+          ),
+          RadioListTile<String>(
+            value: 'Online Payment (Demo)',
+            groupValue: payment,
+            activeColor: gold,
+            title: const Text('Online Payment (Demo)'),
+            onChanged: (v) {
+              setState(() => payment = v!);
+            },
+          ),
+          const Divider(color: gold),
+          summaryRow('Subtotal', subtotal),
+          summaryRow('Discount', -discount),
+          summaryRow('Delivery', 0),
+          const Divider(color: gold),
+          summaryRow('Total', total, bold: true),
+          const SizedBox(height: 18),
+          goldButton('CONFIRM ORDER', confirmOrder),
+          const SizedBox(height: 12),
+          const Text(
+            'Demo checkout: payment and order data are not yet sent to your Laravel website.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.grey,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget summaryRow(
+    String label,
+    double value, {
+    bool bold = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontWeight:
+                  bold ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+          Text(
+            '৳${value.toStringAsFixed(0)}',
+            style: TextStyle(
+              color: gold,
+              fontSize: bold ? 20 : 15,
+              fontWeight:
+                  bold ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// -------------------- ORDERS --------------------
+
+class OrdersPage extends StatelessWidget {
+  final List<ShopOrder> orders;
+
+  const OrdersPage({
+    super.key,
+    required this.orders,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('My Orders')),
+      body: orders.isEmpty
+          ? const EmptyPage(
+              icon: Icons.receipt_long,
+              title: 'No orders yet',
+              subtitle: 'Your orders will appear here.',
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(14),
+              itemCount: orders.length,
+              itemBuilder: (_, i) {
+                final order = orders[i];
+
+                return Card(
+                  color: panel,
+                  child: ExpansionTile(
+                    iconColor: gold,
+                    collapsedIconColor: gold,
+                    title: Text(
+                      order.id,
+                      style: const TextStyle(color: gold),
+                    ),
+                    subtitle: Text(
+                      '${order.date} • ${order.status} • ৳${order.total.toStringAsFixed(0)}',
+                    ),
+                    children: [
+                      ...order.items.map(
+                        (e) => ListTile(title: Text(e)),
+                      ),
+                      ListTile(
+                        leading: const Icon(
+                          Icons.location_on,
+                          color: gold,
+                        ),
+                        title: Text(order.address),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+// -------------------- CART TILE --------------------
+
+class CartTile extends StatelessWidget {
+  final CartItem item;
+  final VoidCallback onMinus, onPlus;
+
+  const CartTile({
+    super.key,
+    required this.item,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: panel,
+      child: ListTile(
+        leading: Text(
+          item.product.image,
+          style: const TextStyle(fontSize: 32),
+        ),
+        title: Text(item.product.name),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${item.variation} • ৳${item.product.price.toStringAsFixed(0)}',
+            ),
+            Row(
+              children: [
+                IconButton(
+                  onPressed: onMinus,
+                  icon: const Icon(
+                    Icons.remove_circle_outline,
+                    color: gold,
+                  ),
+                ),
+                Text('${item.quantity}'),
+                IconButton(
+                  onPressed: onPlus,
+                  icon: const Icon(
+                    Icons.add_circle_outline,
+                    color: gold,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// -------------------- EMPTY PAGE --------------------
+
+class EmptyPage extends StatelessWidget {
+  final IconData icon;
+  final String title, subtitle;
+
+  const EmptyPage({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: gold, size: 65),
+            const SizedBox(height: 15),
+            Text(
+              title,
+              style: const TextStyle(
+                color: gold,
+                fontSize: 21,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// -------------------- SHARED UI HELPERS --------------------
+
+class SectionTitle extends StatelessWidget {
+  final String title;
+
+  const SectionTitle(
+    this.title, {
+    super.key,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      title,
+      style: const TextStyle(
+        color: gold,
+        fontSize: 19,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+}
+
+Widget appInput(
+  TextEditingController controller,
+  String label,
+  IconData icon, {
+  bool obscure = false,
+}) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      controller: controller,
+      obscureText: obscure,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: gold),
+        filled: true,
+        fillColor: black,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: gold.withOpacity(.35),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget goldButton(
+  String label,
+  VoidCallback onPressed,
+) {
+  return SizedBox(
+    width: double.infinity,
+    child: ElevatedButton(
+      onPressed: onPressed,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: gold,
+        foregroundColor: black,
+        padding: const EdgeInsets.symmetric(vertical: 15),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    ),
+  );
 }
