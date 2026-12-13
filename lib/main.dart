@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,9 +24,8 @@ const Map<String, List<String>> shopCategories = {
 
 void main() => runApp(const YourChoicesApp());
 
-// NOTE: This is a single-file DEMO app. Real SMS/email OTP, persistent accounts,
-// Laravel sync, push notifications, online payment and WhatsApp/email alerts
-// require backend/API credentials and server-side implementation.
+// Product catalogue is loaded from the public Your Choices Laravel API.
+// Authentication, OTP, payments and order submission remain demo-only in this file.
 
 class Product {
   final int id;
@@ -32,14 +34,168 @@ class Product {
   final int stock;
   final String subcategory;
   final List<String> variations;
-  const Product({
-    required this.id, required this.name, required this.category,
-    required this.description, required this.image, required this.price,
-    required this.oldPrice, required this.variations,
-    this.rating = 4.8, this.stock = 20, this.subcategory = '',
+
+  Product({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.description,
+    required this.image,
+    required this.price,
+    required this.oldPrice,
+    required this.variations,
+    this.rating = 0,
+    this.stock = 0,
+    this.subcategory = '',
   });
+
+  static String _nameOf(dynamic value) {
+    if (value is String) return value.trim();
+    if (value is Map) {
+      final v = value['name'] ?? value['title'] ?? value['value'] ?? value['label'];
+      return v?.toString().trim() ?? '';
+    }
+    return '';
+  }
+
+  static double _number(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  factory Product.fromJson(Map<String, dynamic> json) {
+    final categoryValue = json['category'] ?? json['category_name'];
+    String category = _nameOf(categoryValue);
+    if (category.isEmpty && json['categories'] is List && (json['categories'] as List).isNotEmpty) {
+      category = _nameOf((json['categories'] as List).first);
+    }
+    if (category.isEmpty) category = 'Other';
+
+    final subValue = json['subCategory'] ?? json['subcategory'] ?? json['sub_category'];
+    final subcategory = _nameOf(subValue);
+
+    String image = (json['picture_url'] ?? json['picture'] ?? json['image'] ?? json['thumbnail'] ?? '').toString();
+    if (image.isEmpty && json['galleries'] is List && (json['galleries'] as List).isNotEmpty) {
+      final first = (json['galleries'] as List).first;
+      if (first is Map) image = (first['picture_url'] ?? first['image_url'] ?? first['image'] ?? first['picture'] ?? '').toString();
+    }
+
+    final price = _number(json['final_price'] ?? json['price']);
+    final discount = _number(json['discount_amount'] ?? json['discount']);
+    final discountType = (json['discount_type'] ?? 'amount').toString().toLowerCase();
+    double oldPrice = price;
+    if (discount > 0) {
+      if (discountType.contains('percent')) {
+        oldPrice = discount < 100 ? price / (1 - discount / 100) : price;
+      } else {
+        oldPrice = price + discount;
+      }
+    }
+    final rawVariations = json['variations'] ?? json['variation'] ?? json['attributes'];
+    final variationNames = <String>[];
+    if (rawVariations is List) {
+      for (final item in rawVariations) {
+        if (item is Map) {
+          final values = item['values'] ?? item['options'];
+          if (values is List) {
+            for (final value in values) {
+              final name = _nameOf(value);
+              if (name.isNotEmpty && !variationNames.contains(name)) variationNames.add(name);
+            }
+          }
+          final name = _nameOf(item['value'] ?? item['attribute_value'] ?? item['color'] ?? item['size'] ?? item['name'] ?? item['title']);
+          if (name.isNotEmpty && !variationNames.contains(name)) variationNames.add(name);
+        } else {
+          final name = item.toString().trim();
+          if (name.isNotEmpty && !variationNames.contains(name)) variationNames.add(name);
+        }
+      }
+    }
+    if (variationNames.isEmpty) variationNames.add('Default');
+
+    return Product(
+      id: int.tryParse((json['id'] ?? '').toString()) ?? 0,
+      name: (json['name'] ?? 'Unnamed Product').toString(),
+      category: category,
+      description: (json['description'] ?? json['details'] ?? json['short_description'] ?? '').toString(),
+      image: image,
+      price: price,
+      oldPrice: oldPrice,
+      variations: variationNames,
+      stock: int.tryParse((json['stock_quantity'] ?? json['current_stock'] ?? json['stock'] ?? 0).toString()) ?? 0,
+      rating: _number(json['average_rating'] ?? json['rating']),
+      subcategory: subcategory,
+    );
+  }
 }
 
+class ProductPageResult {
+  final List<Product> products;
+  final int currentPage;
+  final int lastPage;
+  const ProductPageResult(this.products, this.currentPage, this.lastPage);
+}
+
+class ProductApiService {
+  static const String endpoint = 'https://yourchoices.shop/api/v1/products';
+
+  static Future<ProductPageResult> fetchPage(int page) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    try {
+      final uri = Uri.parse(endpoint).replace(queryParameters: {
+        'per_page': '30',
+        'page': '$page',
+      });
+      final request = await client.getUrl(uri).timeout(const Duration(seconds: 25));
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      final response = await request.close().timeout(const Duration(seconds: 30));
+      final body = await response.transform(utf8.decoder).join();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception('Server response ${response.statusCode}');
+      }
+      final decoded = jsonDecode(body);
+      if (decoded is! Map || decoded['success'] != true) {
+        throw Exception('Invalid product API response');
+      }
+      final results = decoded['results'];
+      if (results is! Map || results['data'] is! List) {
+        throw Exception('Product list was not found in API response');
+      }
+      final list = (results['data'] as List)
+          .whereType<Map>()
+          .map((item) => Product.fromJson(Map<String, dynamic>.from(item)))
+          .where((product) => product.id > 0 && product.name.isNotEmpty)
+          .toList();
+      final current = int.tryParse('${results['current_page'] ?? page}') ?? page;
+      final last = int.tryParse('${results['last_page'] ?? current}') ?? current;
+      return ProductPageResult(list, current, last);
+    } finally {
+      client.close(force: true);
+    }
+  }
+}
+
+class ProductImage extends StatelessWidget {
+  final String url;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  const ProductImage({super.key, required this.url, this.width, this.height, this.fit = BoxFit.contain});
+
+  @override
+  Widget build(BuildContext context) {
+    if (url.trim().isEmpty) {
+      return Container(width: width, height: height, color: const Color(0xFFF3F3F3),
+        alignment: Alignment.center, child: const Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 34));
+    }
+    return Image.network(url, width: width, height: height, fit: fit,
+      errorBuilder: (_, __, ___) => Container(width: width, height: height, color: const Color(0xFFF3F3F3),
+        alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined, color: Colors.grey, size: 34)),
+      loadingBuilder: (context, child, progress) => progress == null ? child : Container(width: width, height: height,
+        color: const Color(0xFFF3F3F3), alignment: Alignment.center,
+        child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: gold))));
+  }
+}
 class CartItem {
   final Product product;
   final String variation;
@@ -56,21 +212,6 @@ class ShopOrder {
     required this.status, required this.payment, required this.delivery, required this.note, required this.total,
     required this.items});
 }
-
-const products = <Product>[
-  Product(id:1,name:"Men's Casual Shirt",category:'Fashion',price:850,oldPrice:1200,image:'👔',description:'Comfortable casual shirt for everyday style.',variations:['Black','White','Blue'],stock:25,subcategory:'Men\'s Fashion'),
-  Product(id:2,name:"Women's Luxury Handbag",category:'Fashion',price:1450,oldPrice:1800,image:'👜',description:'Elegant handbag for daily use and special occasions.',variations:['Black','Brown','Cream'],stock:15,subcategory:'Bags'),
-  Product(id:3,name:'Fashion Sneakers',category:'Fashion',price:1250,oldPrice:1600,image:'👟',description:'Stylish everyday sneakers.',variations:['Black','White'],stock:20,subcategory:'Shoes'),
-  Product(id:4,name:'Wireless Bluetooth Earbuds',category:'Electronics',price:750,oldPrice:1000,image:'🎧',description:'Compact wireless earbuds for music and calls.',variations:['White','Black'],stock:30,subcategory:'Earbuds'),
-  Product(id:5,name:'Smart Watch',category:'Electronics',price:1350,oldPrice:1700,image:'⌚',description:'Smart watch with a modern design.',variations:['Black','Gold','Silver'],stock:18,subcategory:'Smart Watch'),
-  Product(id:6,name:'Fast Charging Adapter',category:'Electronics',price:450,oldPrice:600,image:'🔌',description:'Compact fast charging adapter.',variations:['White','Black'],stock:40,subcategory:'Chargers'),
-  Product(id:7,name:'Premium Phone Cover',category:'Mobile Accessories',price:250,oldPrice:350,image:'📱',description:'Protective phone cover with a premium look.',variations:['Black','Clear','Blue'],stock:50,subcategory:'Phone Covers'),
-  Product(id:8,name:'10,000mAh Power Bank',category:'Mobile Accessories',price:1100,oldPrice:1400,image:'🔋',description:'Portable power bank for everyday charging.',variations:['Black','White'],stock:12,subcategory:'Power Banks'),
-  Product(id:9,name:'Hydrating Face Serum',category:'Beauty & Cosmetics',price:550,oldPrice:750,image:'🧴',description:'Hydrating serum for a daily skincare routine.',variations:['30ml','50ml'],stock:22,subcategory:'Skincare'),
-  Product(id:10,name:'Luxury Matte Lipstick',category:'Beauty & Cosmetics',price:350,oldPrice:450,image:'💄',description:'Matte lipstick in elegant shades.',variations:['Rose','Nude','Red'],stock:35,subcategory:'Makeup'),
-  Product(id:11,name:'Motorcycle LED Light',category:'Automobile & Motorcycle',price:650,oldPrice:850,image:'🏍️',description:'LED lighting accessory for motorcycles.',variations:['Single','Pair'],stock:16,subcategory:'Bike Accessories'),
-  Product(id:12,name:'Pet Collar & Leash Set',category:'Pet Products',price:400,oldPrice:550,image:'🐾',description:'Comfortable collar and leash set for pets.',variations:['Small','Medium','Large'],stock:20,subcategory:'Collars'),
-];
 
 class DemoAccount {
   final String name,email,mobile;
@@ -206,6 +347,54 @@ class StorePage extends StatefulWidget {
   @override State<StorePage>createState()=>_StorePageState();
 }
 class _StorePageState extends State<StorePage> {
+  final List<Product> _products = [];
+  bool _isLoadingProducts = false;
+  bool _isLoadingMore = false;
+  String? _productError;
+  int _currentPage = 0;
+  int _lastPage = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts(reset: true);
+  }
+
+  Future<void> _loadProducts({bool reset = false}) async {
+    if (_isLoadingProducts || _isLoadingMore) return;
+    if (!reset && _currentPage >= _lastPage) return;
+    if (mounted) {
+      setState(() {
+        if (reset) {
+          _isLoadingProducts = true;
+          _productError = null;
+        } else {
+          _isLoadingMore = true;
+        }
+      });
+    }
+    final requestedPage = reset ? 1 : _currentPage + 1;
+    try {
+      final result = await ProductApiService.fetchPage(requestedPage);
+      if (!mounted) return;
+      setState(() {
+        if (reset) _products.clear();
+        final existingIds = _products.map((p) => p.id).toSet();
+        _products.addAll(result.products.where((p) => !existingIds.contains(p.id)));
+        _currentPage = result.currentPage;
+        _lastPage = result.lastPage;
+        _productError = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _productError = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() {
+        _isLoadingProducts = false;
+        _isLoadingMore = false;
+      });
+    }
+  }
+
   int tab=0;
   String category='All', search='', subcategory='';
   double maxPrice=5000;
@@ -237,7 +426,15 @@ class _StorePageState extends State<StorePage> {
           IconButton(tooltip:tr('প্রোফাইল','Profile'),onPressed:openProfile,icon:const Icon(Icons.person_outline,color:gold)),
         ]),
       drawer:shopDrawer(),
-      body:IndexedStack(index:tab,children:pages),
+      body:NotificationListener<ScrollNotification>(
+        onNotification:(notification) {
+          if (tab == 0 && notification.metrics.pixels >= notification.metrics.maxScrollExtent - 500) {
+            _loadProducts();
+          }
+          return false;
+        },
+        child:IndexedStack(index:tab,children:pages),
+      ),
       bottomNavigationBar:NavigationBar(backgroundColor:panel,indicatorColor:gold.withOpacity(.18),
         selectedIndex:tab,onDestinationSelected:goTab,
         destinations:[
@@ -272,7 +469,7 @@ class _StorePageState extends State<StorePage> {
       loggedIn:widget.loggedIn,name:widget.customerName,email:widget.customerEmail,phone:widget.phone,
       orders:widget.orders,onLogin:widget.onLogin,onLogout:widget.onLogout,onSetLanguage:widget.onSetLanguage)));
   }
-  void openWishlist()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>WishlistPage(products:products,wishlist:widget.wishlist,onWishlist:widget.onWishlist,onOpen:openDetails,onAdd:(p)=>widget.onAdd(p,p.variations.first,1))));
+  void openWishlist()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>WishlistPage(products:_products,wishlist:widget.wishlist,onWishlist:widget.onWishlist,onOpen:openDetails,onAdd:(p)=>widget.onAdd(p,p.variations.first,1))));
   void openLanguage()=>showDialog(context:context,builder:(ctx)=>AlertDialog(backgroundColor:panel,title:Text(tr('ভাষা নির্বাচন','Choose Language'),style:const TextStyle(color:gold)),content:Column(mainAxisSize:MainAxisSize.min,children:[ListTile(title:const Text('বাংলা'),onTap:(){widget.onSetLanguage(true);Navigator.pop(ctx);}),ListTile(title:const Text('English'),onTap:(){widget.onSetLanguage(false);Navigator.pop(ctx);})])));
 
   static const List<String> _homeSlides = [
@@ -291,22 +488,6 @@ class _StorePageState extends State<StorePage> {
     }
   }
 
-  String _homeProductImage(Product p) {
-    switch (p.id) {
-      case 1: return 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=700&q=90';
-      case 2: return 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=700&q=90';
-      case 3: return 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=700&q=90';
-      case 4: return 'https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=700&q=90';
-      case 5: return 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=700&q=90';
-      case 6: return 'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=700&q=90';
-      case 7: return 'https://images.unsplash.com/photo-1601593346740-925612772716?w=700&q=90';
-      case 8: return 'https://images.unsplash.com/photo-1609592424845-ec6b8e3f4b8d?w=700&q=90';
-      case 9: return 'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?w=700&q=90';
-      case 10: return 'https://images.unsplash.com/photo-1586495777744-4413f21062fa?w=700&q=90';
-      default: return 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?w=700&q=90';
-    }
-  }
-
   Widget _homeImage(String url, {double? height, BoxFit fit = BoxFit.cover}) =>
     Image.network(url, height: height, width: double.infinity, fit: fit,
       loadingBuilder: (context, child, progress) => progress == null ? child :
@@ -321,11 +502,11 @@ class _StorePageState extends State<StorePage> {
     ]));
 
   Widget homePage() {
-    final shown=products.where((p)=>(category=='All'||p.category==category)&&
+    final shown=_products.where((p)=>(category=='All'||p.category==category)&&
       (subcategory.isEmpty || p.subcategory==subcategory)&&
       (search.isEmpty || p.name.toLowerCase().contains(search.toLowerCase()) || p.category.toLowerCase().contains(search.toLowerCase()) || p.subcategory.toLowerCase().contains(search.toLowerCase()) || p.variations.any((v)=>v.toLowerCase().contains(search.toLowerCase()))) && p.price<=maxPrice).toList();
-    final topProducts = shown.take(6).toList();
-    return Container(color:Colors.white, child:ListView(padding:const EdgeInsets.only(bottom:18), children:[
+    final topProducts = shown;
+    return Container(color:Colors.white, child:RefreshIndicator(onRefresh:()=>_loadProducts(reset:true), child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.only(bottom:18), children:[
       SizedBox(height:225, child:Stack(children:[
         PageView.builder(itemCount:_homeSlides.length,itemBuilder:(context,index)=>Stack(fit:StackFit.expand,children:[
           _homeImage(_homeSlides[index]),
@@ -350,15 +531,19 @@ class _StorePageState extends State<StorePage> {
         for(final item in ['Fashion','Home & Living','Electronics','Beauty & Care']) GestureDetector(onTap:()=>goTab(1),child:Container(width:145,margin:const EdgeInsets.only(right:10),decoration:BoxDecoration(color:const Color(0xFFF7F7F7),borderRadius:BorderRadius.circular(14),border:Border.all(color:gold.withOpacity(.22)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.07),blurRadius:5)]),clipBehavior:Clip.antiAlias,child:Column(children:[Expanded(child:_homeImage(_homeCategoryImage(item))),Container(width:double.infinity,padding:const EdgeInsets.symmetric(vertical:8),color:const Color(0xFFF3F3F3),child:Text(item,textAlign:TextAlign.center,style:const TextStyle(color:Colors.black,fontWeight:FontWeight.w700,fontSize:12)))]))),
       ])),
       _homeHeading('Trending Products',Icons.local_fire_department,()=>goTab(1)),
-      Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:topProducts.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,childAspectRatio:.70,crossAxisSpacing:10,mainAxisSpacing:10),itemBuilder:(context,i){final p=topProducts[i];final discount=((p.oldPrice-p.price)/p.oldPrice*100).round();return GestureDetector(onTap:()=>openDetails(p),child:Container(decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:gold.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.10),blurRadius:7,offset:const Offset(0,3))]),clipBehavior:Clip.antiAlias,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Expanded(child:Stack(fit:StackFit.expand,children:[_homeImage(_homeProductImage(p)),Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:Colors.red,borderRadius:BorderRadius.circular(14)),child:Text('-$discount%',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:11)))),Positioned(right:2,top:2,child:IconButton(onPressed:()=>widget.onWishlist(p),icon:Icon(widget.wishlist.contains(p.id)?Icons.favorite:Icons.favorite_border,color:Colors.black,size:25))) ])),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:topProducts.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,childAspectRatio:.70,crossAxisSpacing:10,mainAxisSpacing:10),itemBuilder:(context,i){final p=topProducts[i];final discount=p.oldPrice>0?((p.oldPrice-p.price)/p.oldPrice*100).round():0;return GestureDetector(onTap:()=>openDetails(p),child:Container(decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:gold.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.10),blurRadius:7,offset:const Offset(0,3))]),clipBehavior:Clip.antiAlias,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Expanded(child:Stack(fit:StackFit.expand,children:[ProductImage(url:p.image, fit:BoxFit.cover),if(discount>0) Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:Colors.red,borderRadius:BorderRadius.circular(14)),child:Text('-$discount%',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:11)))),Positioned(right:2,top:2,child:IconButton(onPressed:()=>widget.onWishlist(p),icon:Icon(widget.wishlist.contains(p.id)?Icons.favorite:Icons.favorite_border,color:Colors.black,size:25))) ])),
         Padding(padding:const EdgeInsets.fromLTRB(9,7,9,2),child:Text(p.name,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.black,fontSize:13,fontWeight:FontWeight.w800))),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:9),child:Row(children:[const Icon(Icons.star,color:Color(0xFFFFC400),size:14),Text(' ${p.rating}  (Reviews)',style:const TextStyle(color:Colors.black87,fontSize:10))])),
-        Padding(padding:const EdgeInsets.fromLTRB(9,4,8,8),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('৳${p.price.toStringAsFixed(0)}',style:const TextStyle(color:Colors.black,fontSize:18,fontWeight:FontWeight.w900)),Text('৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:Colors.grey,fontSize:11,decoration:TextDecoration.lineThrough))])),IconButton(onPressed:()=>widget.onAdd(p,p.variations.first,1),style:IconButton.styleFrom(backgroundColor:const Color(0xFFFFD329),foregroundColor:Colors.black),icon:const Icon(Icons.shopping_cart,size:20))]))
+        Padding(padding:const EdgeInsets.symmetric(horizontal:9),child:Row(children:[const Icon(Icons.star,color:Color(0xFFFFC400),size:14),Text(p.rating > 0 ? ' ${p.rating.toStringAsFixed(1)}  (Reviews)' : ' No reviews yet',style:const TextStyle(color:Colors.black87,fontSize:10))])),
+        Padding(padding:const EdgeInsets.fromLTRB(9,4,8,8),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('৳${p.price.toStringAsFixed(0)}',style:const TextStyle(color:Colors.black,fontSize:18,fontWeight:FontWeight.w900)),if(p.oldPrice>p.price) Text('৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:Colors.grey,fontSize:11,decoration:TextDecoration.lineThrough))])),IconButton(onPressed:()=>widget.onAdd(p,p.variations.first,1),style:IconButton.styleFrom(backgroundColor:const Color(0xFFFFD329),foregroundColor:Colors.black),icon:const Icon(Icons.shopping_cart,size:20))]))
       ])));})),
       if(shown.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No products found',style:TextStyle(color:Colors.black))),
-      const SizedBox(height:12),const ShopFooter(),
-    ]));
+      const SizedBox(height:12),
+      if (_isLoadingProducts && _products.isEmpty) const Padding(padding:EdgeInsets.all(24),child:Center(child:CircularProgressIndicator(color:gold))),
+      if (_productError != null && _products.isEmpty) Padding(padding:const EdgeInsets.all(18),child:Column(children:[Text('পণ্য লোড করা যায়নি: $_productError',style:const TextStyle(color:Colors.red)),const SizedBox(height:8),ElevatedButton(onPressed:()=>_loadProducts(reset:true),child:const Text('আবার চেষ্টা করুন'))])),
+      if (_isLoadingMore) const Padding(padding:EdgeInsets.all(18),child:Center(child:CircularProgressIndicator(color:gold))),
+      const ShopFooter(),
+    ]))); 
   }
 
   Widget _quickCategory(IconData icon,String label,String filter) => GestureDetector(onTap:(){setState((){category=filter=='All'?'All':filter;subcategory='';});goTab(0);},child:SizedBox(width:68,child:Column(children:[Container(width:52,height:52,decoration:BoxDecoration(color:black,shape:BoxShape.circle,border:Border.all(color:gold,width:2),boxShadow:[BoxShadow(color:gold.withOpacity(.25),blurRadius:6)]),child:Icon(icon,color:gold,size:27)),const SizedBox(height:5),Text(label,style:const TextStyle(color:Colors.black,fontSize:10,fontWeight:FontWeight.w600),textAlign:TextAlign.center,maxLines:1)])));
@@ -370,9 +555,9 @@ class _StorePageState extends State<StorePage> {
 
   Widget categoriesPage()=>ListView(padding:const EdgeInsets.all(14),children:[SectionTitle(tr('সকল ক্যাটাগরি','All Categories')),const SizedBox(height:10),...shopCategories.entries.map((entry)=>Card(color:panel,child:ExpansionTile(iconColor:gold,collapsedIconColor:gold,leading:Icon(_categoryIcon(entry.key),color:gold),title:Text(_categoryLabel(entry.key),style:const TextStyle(fontWeight:FontWeight.bold)),children:entry.value.map((sub)=>ListTile(dense:true,title:Text('•  ${_subLabel(sub)}'),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:14),onTap:(){setState((){category=entry.key;subcategory=sub;});goTab(0);})).toList()))),const SizedBox(height:20),const ShopFooter()]);
 
-  Widget offersPage(){final deals=products.where((p)=>p.oldPrice>p.price).toList();return ListView(padding:const EdgeInsets.all(14),children:[SectionTitle(tr('বিশেষ অফার','Special Offers')),const SizedBox(height:8),Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:gold)),child:Text(tr('নির্বাচিত পণ্যে আকর্ষণীয় ছাড়। নমুনা ক্যাটালগের দাম—বাস্তব অফার নয়।','Special prices shown in this sample catalog; not live offers.'),style:const TextStyle(color:lightGold))),const SizedBox(height:12),...deals.map((p)=>ListTile(tileColor:panel,leading:Text(p.image,style:const TextStyle(fontSize:30)),title:Text(p.name),subtitle:Text('৳${p.price.toStringAsFixed(0)}  •  ৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:gold)),trailing:Text('${((p.oldPrice-p.price)/p.oldPrice*100).round()}% OFF',style:const TextStyle(color:lightGold)),onTap:()=>openDetails(p))),const ShopFooter()]);}
+  Widget offersPage(){final deals=_products.where((p)=>p.oldPrice>p.price).toList();return ListView(padding:const EdgeInsets.all(14),children:[SectionTitle(tr('বিশেষ অফার','Special Offers')),const SizedBox(height:8),Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:gold)),child:Text(tr('ওয়েবসাইটের বর্তমান পণ্যের অফার।','Offers on products currently listed on our website.'),style:const TextStyle(color:lightGold))),const SizedBox(height:12),...deals.map((p)=>ListTile(tileColor:panel,leading:SizedBox(width:52,height:52,child:ProductImage(url:p.image,fit:BoxFit.cover)),title:Text(p.name),subtitle:Text('৳${p.price.toStringAsFixed(0)}  •  ৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:gold)),trailing:Text('${((p.oldPrice-p.price)/p.oldPrice*100).round()}% OFF',style:const TextStyle(color:lightGold)),onTap:()=>openDetails(p))),const ShopFooter()]);}
 
-  void openDetails(Product p)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ProductDetailsPage(product:p,isFavorite:widget.wishlist.contains(p.id),onWishlist:()=>widget.onWishlist(p),onAdd:widget.onAdd,onBuyNow:widget.onBuyNow,onOpenProduct:openDetails)));
+  void openDetails(Product p)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ProductDetailsPage(product:p,allProducts:_products,isFavorite:widget.wishlist.contains(p.id),onWishlist:()=>widget.onWishlist(p),onAdd:widget.onAdd,onBuyNow:widget.onBuyNow,onOpenProduct:openDetails)));
   Widget cartPage(){if(widget.cart.isEmpty)return EmptyPage(icon:Icons.shopping_cart_outlined,title:tr('আপনার কার্ট খালি','Your cart is empty'),subtitle:tr('কার্টে পণ্য যোগ করলে এখানে দেখতে পাবেন।','Add products to your cart to see them here.'));final total=widget.cart.fold<double>(0,(s,e)=>s+e.product.price*e.quantity);return ListView(padding:const EdgeInsets.all(15),children:[SectionTitle(tr('শপিং কার্ট','Shopping Cart')),...List.generate(widget.cart.length,(i)=>CartTile(item:widget.cart[i],onMinus:()=>widget.onQty(i,-1),onPlus:()=>widget.onQty(i,1))),const SizedBox(height:12),Text('${tr('সাবটোটাল','Subtotal')}: ৳${total.toStringAsFixed(0)}',style:const TextStyle(color:gold,fontSize:20)),goldButton(tr('চেকআউট করুন','Proceed to Checkout'),widget.onCartCheckout)]);}
   Widget ordersPage()=>OrdersPage(orders:widget.orders,showAppBar:false);
 }
@@ -409,14 +594,14 @@ class ProductCard extends StatelessWidget {
     child:Container(decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:gold.withOpacity(.3))),
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Expanded(child:Stack(children:[
-          Center(child:Text(product.image,style:const TextStyle(fontSize:65))),
+          Positioned.fill(child:ProductImage(url:product.image,fit:BoxFit.contain)),
           Positioned(right:3,top:3,child:IconButton(onPressed:onFavorite,icon:Icon(isFavorite?Icons.favorite:Icons.favorite_border,color:gold))),
           Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.all(5),decoration:BoxDecoration(color:black,borderRadius:BorderRadius.circular(6)),child:Text(product.stock>0?'In Stock':'Sold Out',style:const TextStyle(fontSize:10,color:lightGold)))),
         ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Text(product.name,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold))),
         Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),child:Row(children:[
           Text('৳${product.price.toStringAsFixed(0)}',style:const TextStyle(color:gold,fontSize:16)),
-          const SizedBox(width:7),Text('৳${product.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:Colors.grey,decoration:TextDecoration.lineThrough)),
+          if(product.oldPrice>product.price) ...[const SizedBox(width:7),Text('৳${product.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:Colors.grey,decoration:TextDecoration.lineThrough))],
         ])),
         Padding(padding:const EdgeInsets.fromLTRB(8,0,8,8),child:OutlinedButton(onPressed:product.stock>0?onAdd:null,
           style:OutlinedButton.styleFrom(foregroundColor:gold,side:const BorderSide(color:gold)),child:const Text('ADD TO CART'))),
@@ -424,23 +609,23 @@ class ProductCard extends StatelessWidget {
 }
 
 class ProductDetailsPage extends StatefulWidget {
-  final Product product; final bool isFavorite; final VoidCallback onWishlist;
+  final Product product; final List<Product> allProducts; final bool isFavorite; final VoidCallback onWishlist;
   final Function(Product,String,int)onAdd,onBuyNow; final Function(Product)onOpenProduct;
-  const ProductDetailsPage({super.key,required this.product,required this.isFavorite,required this.onWishlist,required this.onAdd,required this.onBuyNow,required this.onOpenProduct});
+  const ProductDetailsPage({super.key,required this.product,required this.allProducts,required this.isFavorite,required this.onWishlist,required this.onAdd,required this.onBuyNow,required this.onOpenProduct});
   @override State<ProductDetailsPage>createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage> {
   late String variation; String selectedSize='M'; int quantity=1; late bool favorite;
   @override void initState(){super.initState();variation=widget.product.variations.first;favorite=widget.isFavorite;}
   @override Widget build(BuildContext context) {
-    final p=widget.product; final related=products.where((x)=>x.category==p.category&&x.id!=p.id).toList();
+    final p=widget.product; final related=widget.allProducts.where((x)=>x.category==p.category&&x.id!=p.id).toList();
     return Scaffold(appBar:AppBar(title:const Text('Product Details')),body:ListView(padding:const EdgeInsets.all(16),children:[
-      Container(height:250,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(20),border:Border.all(color:gold.withOpacity(.5))),child:Center(child:Text(p.image,style:const TextStyle(fontSize:110)))),
+      Container(height:250,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(20),border:Border.all(color:gold.withOpacity(.5))),clipBehavior:Clip.antiAlias,child:ProductImage(url:p.image,fit:BoxFit.contain)),
       const SizedBox(height:15),Text(p.name,style:const TextStyle(fontSize:23,color:gold,fontWeight:FontWeight.bold)),
-      const SizedBox(height:8),Row(children:[Text('৳${p.price.toStringAsFixed(0)}',style:const TextStyle(fontSize:22,color:gold)),const SizedBox(width:10),Text('৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:Colors.grey,decoration:TextDecoration.lineThrough))]),
+      const SizedBox(height:8),Row(children:[Text('৳${p.price.toStringAsFixed(0)}',style:const TextStyle(fontSize:22,color:gold)),if(p.oldPrice>p.price)...[const SizedBox(width:10),Text('৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:Colors.grey,decoration:TextDecoration.lineThrough))]]),
       Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
         Row(children:[Icon(p.stock>0?Icons.check_circle:Icons.cancel,color:p.stock>0?Colors.green:Colors.red,size:14),const SizedBox(width:4),Text(p.stock>0?'In Stock':'Out of Stock',style:const TextStyle(color:lightGold,fontSize:12))]),
-        Row(children:[const Icon(Icons.star,color:gold,size:14),const SizedBox(width:3),Text('${p.rating} (Reviews)',style:const TextStyle(color:lightGold,fontSize:12))]),
+        Row(children:[const Icon(Icons.star,color:gold,size:14),const SizedBox(width:3),Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} (Reviews)' : 'No reviews yet',style:const TextStyle(color:lightGold,fontSize:12))]),
       ]),
       const SizedBox(height:5),
       Row(children:[const Icon(Icons.local_shipping_outlined,color:gold,size:14),const SizedBox(width:5),const Text('Estimated Delivery: 3–5 Business Days',style:TextStyle(color:Colors.grey,fontSize:11))]),
@@ -463,10 +648,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
       // Required position: description immediately below purchase buttons.
       const SizedBox(height:4),const SectionTitle('Description'),Text(p.description),
       const SizedBox(height:20),const SectionTitle('Customer Reviews & Ratings'),
-      const Text('⭐ ⭐ ⭐ ⭐ ⭐  Customer rating preview (connect reviews API to store real reviews).'),
+      Text(p.rating > 0 ? '⭐ ${p.rating.toStringAsFixed(1)} customer rating' : 'No customer reviews yet.'),
       const SizedBox(height:20),const SectionTitle('Related Products'),
       if(related.isEmpty)const Text('No related products available.'),
-      ...related.map((x)=>ListTile(tileColor:panel,leading:Text(x.image,style:const TextStyle(fontSize:30)),title:Text(x.name),subtitle:Text('৳${x.price.toStringAsFixed(0)}'),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:16),onTap:()=>widget.onOpenProduct(x))),
+      ...related.map((x)=>ListTile(tileColor:panel,leading:SizedBox(width:48,height:48,child:ProductImage(url:x.image,fit:BoxFit.cover)),title:Text(x.name),subtitle:Text('৳${x.price.toStringAsFixed(0)}'),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:16),onTap:()=>widget.onOpenProduct(x))),
     ]));
   }
 }
@@ -574,7 +759,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   void confirm(){if(submitting)return;if(name.text.trim().isEmpty||phone.text.trim().isEmpty||address.text.trim().isEmpty)return;setState(()=>submitting=true);widget.onPlaceOrder(address.text.trim(),note.text.trim(),total,payment,delivery);Navigator.pop(context,true);}
   @override void dispose(){address.dispose();name.dispose();phone.dispose();note.dispose();super.dispose();}
   Widget heading(String t)=>Padding(padding:const EdgeInsets.only(bottom:10,top:8),child:SectionTitle(t));
-  Widget summary()=>Card(color:panel,child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[...widget.items.map((e)=>ListTile(contentPadding:EdgeInsets.zero,leading:Text(e.product.image,style:const TextStyle(fontSize:27)),title:Text(e.product.name),subtitle:Text('${e.variation} • Qty: ${e.quantity}'),trailing:Text('৳${(e.product.price*e.quantity).round()}',style:const TextStyle(color:gold)))),const Divider(color:gold),summaryRow('Subtotal',subtotal),summaryRow('Delivery',shipping),const Divider(color:gold),summaryRow('Total',total,bold:true)])));
+  Widget summary()=>Card(color:panel,child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[...widget.items.map((e)=>ListTile(contentPadding:EdgeInsets.zero,leading:SizedBox(width:48,height:48,child:ProductImage(url:e.product.image,fit:BoxFit.cover)),title:Text(e.product.name),subtitle:Text('${e.variation} • Qty: ${e.quantity}'),trailing:Text('৳${(e.product.price*e.quantity).round()}',style:const TextStyle(color:gold)))),const Divider(color:gold),summaryRow('Subtotal',subtotal),summaryRow('Delivery',shipping),const Divider(color:gold),summaryRow('Total',total,bold:true)])));
   Widget summaryRow(String label,double value,{bool bold=false})=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(label),Text('৳${value.toStringAsFixed(0)}',style:TextStyle(color:gold,fontSize:bold?20:15,fontWeight:bold?FontWeight.bold:FontWeight.normal))]));
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(step==0?'Checkout':step==1?'Payment Options':'Review Your Order'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>step==0?Navigator.pop(context):setState(()=>step--))),body:ListView(padding:const EdgeInsets.all(16),children:[
     Row(children:[for(int i=0;i<3;i++)Expanded(child:Container(height:4,margin:const EdgeInsets.symmetric(horizontal:3),decoration:BoxDecoration(color:i<=step?gold:Colors.white24,borderRadius:BorderRadius.circular(5))))]),const SizedBox(height:16),
@@ -621,7 +806,7 @@ class CartTile extends StatelessWidget {
     return Card(
       color: panel,
       child: ListTile(
-        leading: Text(item.product.image, style: const TextStyle(fontSize: 32)),
+        leading: SizedBox(width:54,height:54,child:ProductImage(url:item.product.image,fit:BoxFit.cover)),
         title: Text(item.product.name),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
