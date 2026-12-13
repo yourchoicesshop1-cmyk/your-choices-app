@@ -275,36 +275,93 @@ class _StorePageState extends State<StorePage> {
   void openWishlist()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>WishlistPage(products:products,wishlist:widget.wishlist,onWishlist:widget.onWishlist,onOpen:openDetails,onAdd:(p)=>widget.onAdd(p,p.variations.first,1))));
   void openLanguage()=>showDialog(context:context,builder:(ctx)=>AlertDialog(backgroundColor:panel,title:Text(tr('ভাষা নির্বাচন','Choose Language'),style:const TextStyle(color:gold)),content:Column(mainAxisSize:MainAxisSize.min,children:[ListTile(title:const Text('বাংলা'),onTap:(){widget.onSetLanguage(true);Navigator.pop(ctx);}),ListTile(title:const Text('English'),onTap:(){widget.onSetLanguage(false);Navigator.pop(ctx);})])));
 
+  static const List<String> _homeSlides = [
+    'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1200&q=90',
+    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=1200&q=90',
+    'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=1200&q=90',
+  ];
+
+  String _homeCategoryImage(String name) {
+    switch (name) {
+      case 'Fashion': return 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=500&q=85';
+      case 'Home & Living': return 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=500&q=85';
+      case 'Electronics': return 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=500&q=85';
+      case 'Beauty & Care': return 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=500&q=85';
+      default: return 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=500&q=85';
+    }
+  }
+
+  String _homeProductImage(Product p) {
+    switch (p.id) {
+      case 1: return 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=700&q=90';
+      case 2: return 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=700&q=90';
+      case 3: return 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=700&q=90';
+      case 4: return 'https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=700&q=90';
+      case 5: return 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=700&q=90';
+      case 6: return 'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=700&q=90';
+      case 7: return 'https://images.unsplash.com/photo-1601593346740-925612772716?w=700&q=90';
+      case 8: return 'https://images.unsplash.com/photo-1609592424845-ec6b8e3f4b8d?w=700&q=90';
+      case 9: return 'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?w=700&q=90';
+      case 10: return 'https://images.unsplash.com/photo-1586495777744-4413f21062fa?w=700&q=90';
+      default: return 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?w=700&q=90';
+    }
+  }
+
+  Widget _homeImage(String url, {double? height, BoxFit fit = BoxFit.cover}) =>
+    Image.network(url, height: height, width: double.infinity, fit: fit,
+      loadingBuilder: (context, child, progress) => progress == null ? child :
+        Container(height: height, color: const Color(0xFFF2F2F2), child: const Center(child: CircularProgressIndicator(color: gold, strokeWidth: 2))),
+      errorBuilder: (_, __, ___) => Container(height: height, color: const Color(0xFFF1F1F1), child: const Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 34)));
+
+  Widget _homeHeading(String title, IconData icon, VoidCallback onSeeAll) =>
+    Padding(padding: const EdgeInsets.fromLTRB(14, 18, 14, 10), child: Row(children:[
+      Icon(icon, color: const Color(0xFFD4AF37), size: 25), const SizedBox(width: 7),
+      Expanded(child: Text(title, style: const TextStyle(color: Color(0xFF111111), fontSize: 18, fontWeight: FontWeight.w800))),
+      TextButton(onPressed:onSeeAll, child: const Text('See All  →', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700))),
+    ]));
+
   Widget homePage() {
     final shown=products.where((p)=>(category=='All'||p.category==category)&&
       (subcategory.isEmpty || p.subcategory==subcategory)&&
       (search.isEmpty || p.name.toLowerCase().contains(search.toLowerCase()) || p.category.toLowerCase().contains(search.toLowerCase()) || p.subcategory.toLowerCase().contains(search.toLowerCase()) || p.variations.any((v)=>v.toLowerCase().contains(search.toLowerCase()))) && p.price<=maxPrice).toList();
-    return ListView(padding:const EdgeInsets.all(15),children:[
-      SizedBox(height:155,child:PageView(children:[
-        _hero(tr('নতুন কালেকশন আবিষ্কার করুন','DISCOVER THE NEW COLLECTION'),tr('আপনার পছন্দের পণ্য, সহজ অর্ডার','Your style. Your choice. Easy ordering.'),Icons.auto_awesome),
-        _hero(tr('স্মার্ট শপিং, দারুণ সাশ্রয়','SMART SHOPPING, GREAT VALUE'),tr('প্রতিদিনের প্রয়োজনীয় পণ্য এক জায়গায়','Everyday essentials in one place.'),Icons.shopping_bag_outlined),
-        _hero(tr('বিশ্বস্ত হোম ডেলিভারি','RELIABLE HOME DELIVERY'),tr('বাংলাদেশজুড়ে সহজে অর্ডার করুন','Easy ordering with home delivery across Bangladesh.'),Icons.local_shipping_outlined),
+    final topProducts = shown.take(6).toList();
+    return Container(color:Colors.white, child:ListView(padding:const EdgeInsets.only(bottom:18), children:[
+      SizedBox(height:225, child:Stack(children:[
+        PageView.builder(itemCount:_homeSlides.length,itemBuilder:(context,index)=>Stack(fit:StackFit.expand,children:[
+          _homeImage(_homeSlides[index]),
+          Container(decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.centerLeft,end:Alignment.centerRight,colors:[Color(0x99000000),Colors.transparent]))),
+          Positioned(left:20,top:30,bottom:24,width:220,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
+            const Text('FASHION & BEAUTY',style:TextStyle(color:Color(0xFFFFD84D),fontWeight:FontWeight.w900,fontSize:15,letterSpacing:1)),
+            const SizedBox(height:5),const Text('Look Beautiful\nFeel Confident',style:TextStyle(color:Colors.white,fontSize:27,fontWeight:FontWeight.w900,height:1.05)),
+            const SizedBox(height:13),Container(decoration:BoxDecoration(color:const Color(0xFFFFD329),borderRadius:BorderRadius.circular(25),boxShadow:[BoxShadow(color:gold.withOpacity(.45),blurRadius:12)]),padding:const EdgeInsets.symmetric(horizontal:18,vertical:9),child:const Text('Shop Now  →',style:TextStyle(color:Colors.black,fontWeight:FontWeight.w900))),
+          ])),
+        ])),
+        Positioned(bottom:10,left:0,right:0,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(4,(i)=>Container(margin:const EdgeInsets.symmetric(horizontal:3),width:8,height:8,decoration:BoxDecoration(color:i==0?gold:Colors.white70,shape:BoxShape.circle))))),
       ])),
-      const SizedBox(height:8),
-      Text(tr('নমুনা ক্যাটালগ: পণ্যের দাম ও স্টক উদাহরণ হিসেবে দেখানো হয়েছে।','Sample catalog: product prices and stock are illustrative examples.'),style:const TextStyle(color:Colors.white54,fontSize:10)),
-      const SizedBox(height:10),
-      Row(children:[Expanded(child:Text(tr('জনপ্রিয় ক্যাটাগরি','Shop by Category'),style:const TextStyle(color:gold,fontWeight:FontWeight.bold,fontSize:18))),TextButton(onPressed:()=>goTab(1),child:Text(tr('সব দেখুন','View all')))]),
-      SizedBox(height:106,child:ListView(scrollDirection:Axis.horizontal,children:shopCategories.keys.map((c)=>GestureDetector(onTap:(){setState((){category=c;subcategory='';});goTab(0);},child:Container(width:105,margin:const EdgeInsets.only(right:10),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:gold.withOpacity(.35))),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(_categoryIcon(c),color:gold,size:28),const SizedBox(height:7),Text(_categoryLabel(c),textAlign:TextAlign.center,maxLines:2,style:const TextStyle(fontSize:11))])))).toList())),
-      const SizedBox(height:14),
-      TextField(onChanged:(v)=>setState(()=>search=v),decoration:InputDecoration(hintText:tr('পণ্য খুঁজুন...','Search products...'),prefixIcon:const Icon(Icons.search,color:gold),filled:true,fillColor:panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
-      const SizedBox(height:12),
-      SectionTitle(tr('ক্যাটাগরি অনুযায়ী','Filter by category')),
-      Wrap(spacing:7,runSpacing:4,children:['All',...shopCategories.keys].map((c)=>ChoiceChip(label:Text(c=='All'?tr('সব','All'):_categoryLabel(c)),selected:category==c,selectedColor:gold,labelStyle:TextStyle(color:category==c?black:cream,fontSize:11),onSelected:(_)=>setState((){category=c;subcategory='';}))).toList()),
-      SectionTitle(tr('সর্বোচ্চ দাম','Maximum price')),
-      Slider(value:maxPrice.clamp(250,5000).toDouble(),min:250,max:5000,divisions:19,label:'৳${maxPrice.round()}',activeColor:gold,onChanged:(v)=>setState(()=>maxPrice=v)),
-      Row(children:[Expanded(child:SectionTitle(tr('জনপ্রিয় পণ্য','Featured Products'))),Text('${shown.length} ${tr('টি পণ্য','products')}',style:const TextStyle(color:lightGold,fontSize:11))]),
-      if(shown.isEmpty)EmptyPage(icon:Icons.search_off,title:tr('পণ্য পাওয়া যায়নি','No products found'),subtitle:tr('অন্য শব্দ বা ক্যাটাগরি দিয়ে খুঁজুন।','Try another keyword or category.')),
-      GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:shown.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,childAspectRatio:.68,crossAxisSpacing:12,mainAxisSpacing:12),itemBuilder:(_,i)=>ProductCard(product:shown[i],isFavorite:widget.wishlist.contains(shown[i].id),onFavorite:()=>widget.onWishlist(shown[i]),onTap:()=>openDetails(shown[i]),onAdd:()=>widget.onAdd(shown[i],shown[i].variations.first,1))),
-      const SizedBox(height:20),const ShopFooter(),
-    ]);
+      Container(padding:const EdgeInsets.symmetric(vertical:12),decoration:BoxDecoration(color:Colors.white,borderRadius:const BorderRadius.vertical(bottom:Radius.circular(28)),boxShadow:[BoxShadow(color:gold.withOpacity(.18),blurRadius:10)]),child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+        _quickCategory(Icons.phone_android,'Phones','Mobile Accessories'),_quickCategory(Icons.desktop_windows,'Electronics','Electronics'),_quickCategory(Icons.checkroom,'Fashion','Fashion'),_quickCategory(Icons.face_retouching_natural, 'Cosmetics','Beauty & Cosmetics'),_quickCategory(Icons.more_horiz,'More','All'),
+      ])),
+      Padding(padding:const EdgeInsets.fromLTRB(14,12,14,0),child:Container(height:94,decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),border:Border.all(color:gold,width:1.3),boxShadow:[BoxShadow(color:gold.withOpacity(.2),blurRadius:8)]),clipBehavior:Clip.antiAlias,child:Stack(fit:StackFit.expand,children:[
+        _homeImage('https://images.unsplash.com/photo-1607082349566-187342175e2f?w=1200&q=90'),Container(color:Colors.black.withOpacity(.55)),
+        const Center(child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('Free Delivery',style:TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w900,fontStyle:FontStyle.italic)),Text('On First Order',style:TextStyle(color:Color(0xFFFFD329),fontSize:19,fontWeight:FontWeight.bold))]))
+      ])))),
+      _homeHeading('Top Categories',Icons.workspace_premium,()=>goTab(1)),
+      SizedBox(height:145,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:[
+        for(final item in ['Fashion','Home & Living','Electronics','Beauty & Care']) GestureDetector(onTap:()=>goTab(1),child:Container(width:145,margin:const EdgeInsets.only(right:10),decoration:BoxDecoration(color:const Color(0xFFF7F7F7),borderRadius:BorderRadius.circular(14),border:Border.all(color:gold.withOpacity(.22)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.07),blurRadius:5)]),clipBehavior:Clip.antiAlias,child:Column(children:[Expanded(child:_homeImage(_homeCategoryImage(item))),Container(width:double.infinity,padding:const EdgeInsets.symmetric(vertical:8),color:const Color(0xFFF3F3F3),child:Text(item,textAlign:TextAlign.center,style:const TextStyle(color:Colors.black,fontWeight:FontWeight.w700,fontSize:12)))]))),
+      ])),
+      _homeHeading('Trending Products',Icons.local_fire_department,()=>goTab(1)),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:topProducts.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,childAspectRatio:.70,crossAxisSpacing:10,mainAxisSpacing:10),itemBuilder:(context,i){final p=topProducts[i];final discount=((p.oldPrice-p.price)/p.oldPrice*100).round();return GestureDetector(onTap:()=>openDetails(p),child:Container(decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:gold.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.10),blurRadius:7,offset:const Offset(0,3))]),clipBehavior:Clip.antiAlias,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Expanded(child:Stack(fit:StackFit.expand,children:[_homeImage(_homeProductImage(p)),Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:Colors.red,borderRadius:BorderRadius.circular(14)),child:Text('-$discount%',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:11)))),Positioned(right:2,top:2,child:IconButton(onPressed:()=>widget.onWishlist(p),icon:Icon(widget.wishlist.contains(p.id)?Icons.favorite:Icons.favorite_border,color:Colors.black,size:25))) ])),
+        Padding(padding:const EdgeInsets.fromLTRB(9,7,9,2),child:Text(p.name,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.black,fontSize:13,fontWeight:FontWeight.w800))),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:9),child:Row(children:[const Icon(Icons.star,color:Color(0xFFFFC400),size:14),Text(' ${p.rating}  (Reviews)',style:const TextStyle(color:Colors.black87,fontSize:10))])),
+        Padding(padding:const EdgeInsets.fromLTRB(9,4,8,8),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('৳${p.price.toStringAsFixed(0)}',style:const TextStyle(color:Colors.black,fontSize:18,fontWeight:FontWeight.w900)),Text('৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:Colors.grey,fontSize:11,decoration:TextDecoration.lineThrough))])),IconButton(onPressed:()=>widget.onAdd(p,p.variations.first,1),style:IconButton.styleFrom(backgroundColor:const Color(0xFFFFD329),foregroundColor:Colors.black),icon:const Icon(Icons.shopping_cart,size:20))]))
+      ])));})),
+      if(shown.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No products found',style:TextStyle(color:Colors.black))),
+      const SizedBox(height:12),const ShopFooter(),
+    ]));
   }
 
-  Widget _hero(String title,String subtitle,IconData icon)=>Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF3A2D0D),Color(0xFF111111),black]),border:Border.all(color:gold.withOpacity(.65))),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Text(title,style:const TextStyle(color:lightGold,fontSize:11,letterSpacing:1.1,fontWeight:FontWeight.bold),maxLines:2),const SizedBox(height:9),Text(subtitle,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.bold),maxLines:3),const SizedBox(height:8),Text(tr('এখনই শপিং করুন','SHOP NOW'),style:const TextStyle(color:gold,fontSize:10,letterSpacing:1.5))])),Icon(icon,color:gold,size:55)]));
+  Widget _quickCategory(IconData icon,String label,String filter) => GestureDetector(onTap:(){setState((){category=filter=='All'?'All':filter;subcategory='';});goTab(0);},child:SizedBox(width:68,child:Column(children:[Container(width:52,height:52,decoration:BoxDecoration(color:black,shape:BoxShape.circle,border:Border.all(color:gold,width:2),boxShadow:[BoxShadow(color:gold.withOpacity(.25),blurRadius:6)]),child:Icon(icon,color:gold,size:27)),const SizedBox(height:5),Text(label,style:const TextStyle(color:Colors.black,fontSize:10,fontWeight:FontWeight.w600),textAlign:TextAlign.center,maxLines:1)])));
 
   List<String> _subcategoriesFor(String main)=>shopCategories[main]??const [];
   IconData _categoryIcon(String c){switch(c){case 'Fashion':return Icons.checkroom;case 'Electronics':return Icons.devices;case 'Mobile Accessories':return Icons.phone_android;case 'Beauty & Cosmetics':return Icons.face_retouching_natural;case 'Automobile & Motorcycle':return Icons.two_wheeler;default:return Icons.pets;}}
@@ -373,7 +430,7 @@ class ProductDetailsPage extends StatefulWidget {
   @override State<ProductDetailsPage>createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage> {
-  late String variation; int quantity=1; late bool favorite;
+  late String variation; String selectedSize='M'; int quantity=1; late bool favorite;
   @override void initState(){super.initState();variation=widget.product.variations.first;favorite=widget.isFavorite;}
   @override Widget build(BuildContext context) {
     final p=widget.product; final related=products.where((x)=>x.category==p.category&&x.id!=p.id).toList();
@@ -389,13 +446,14 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
       Row(children:[const Icon(Icons.local_shipping_outlined,color:gold,size:14),const SizedBox(width:5),const Text('Estimated Delivery: 3–5 Business Days',style:TextStyle(color:Colors.grey,fontSize:11))]),
       const SizedBox(height:18),const SectionTitle('Choose Variation'),
       Wrap(spacing:8,children:p.variations.map((v)=>ChoiceChip(label:Text(v),selected:variation==v,selectedColor:gold,labelStyle:TextStyle(color:variation==v?black:cream),onSelected:(_)=>setState(()=>variation=v))).toList()),
+      if(p.category=='Fashion')... [const SizedBox(height:14),const SectionTitle('Choose Size'),Wrap(spacing:8,children:['S','M','L','XL','XXL','3XL'].map((size)=>ChoiceChip(label:Text(size),selected:selectedSize==size,selectedColor:gold,labelStyle:TextStyle(color:selectedSize==size?black:cream),onSelected:(_)=>setState(()=>selectedSize=size))).toList())],
       const SizedBox(height:14),const SectionTitle('Quantity'),
       Row(children:[IconButton(onPressed:()=>setState(()=>quantity=quantity>1?quantity-1:1),icon:const Icon(Icons.remove_circle_outline,color:gold)),Text('$quantity',style:const TextStyle(fontSize:18)),IconButton(onPressed:()=>setState(()=>quantity=quantity<p.stock?quantity+1:quantity),icon:const Icon(Icons.add_circle_outline,color:gold))]),
       const SizedBox(height:10),
       Row(children:[
-        Expanded(child:goldButton('Add to Cart',p.stock>0?()=>widget.onAdd(p,variation,quantity):null)),
+        Expanded(child:goldButton('Add to Cart',p.stock>0?()=>widget.onAdd(p,p.category=='Fashion'?'$variation / Size: $selectedSize':variation,quantity):null)),
         const SizedBox(width:10),
-        Expanded(child:goldButton('BUY NOW',p.stock>0?()=>widget.onBuyNow(p,variation,quantity):null)),
+        Expanded(child:goldButton('BUY NOW',p.stock>0?()=>widget.onBuyNow(p,p.category=='Fashion'?'$variation / Size: $selectedSize':variation,quantity):null)),
       ]),
       Align(alignment:Alignment.centerRight,child:TextButton.icon(
         onPressed:()=>setState(() { favorite=!favorite; widget.onWishlist(); }),
