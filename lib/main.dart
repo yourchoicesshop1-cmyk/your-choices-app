@@ -1,5 +1,4 @@
-import
-  final double total; 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const black = Color(0xFF090909);
@@ -51,6 +50,7 @@ class CartItem {
 
 class ShopOrder {
   final String id, date, address, status, payment;
+  final double total;
   final List<String> items;
   ShopOrder({required this.id, required this.date, required this.address,
     required this.status, required this.payment, required this.total,
