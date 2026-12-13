@@ -49,11 +49,11 @@ class CartItem {
 }
 
 class ShopOrder {
-  final String id, date, address, status, payment;
+  final String id, date, address, status, payment, delivery, note;
   final double total;
   final List<String> items;
   ShopOrder({required this.id, required this.date, required this.address,
-    required this.status, required this.payment, required this.total,
+    required this.status, required this.payment, required this.delivery, required this.note, required this.total,
     required this.items});
 }
 
@@ -73,17 +73,23 @@ const products = <Product>[
 ];
 
 class DemoAccount {
-  final String name,email,mobile,password;
+  final String name,email,mobile;
+  String password;
   bool verified;
   DemoAccount(this.name,this.email,this.mobile,this.password,{this.verified=true});
 }
 class DemoAccounts {
   static final Map<String,DemoAccount> accounts = {};
   static String key(String e)=>e.trim().toLowerCase();
+  static DemoAccount? byMobile(String value) {
+    for(final account in accounts.values){if(account.mobile.trim()==value.trim())return account;}
+    return null;
+  }
   static DemoAccount? login(String e,String p) {
-    final a=accounts[key(e)];
+    final a=accounts[key(e)] ?? byMobile(e);
     return a!=null && a.password==p && a.verified ? a : null;
   }
+  static DemoAccount? find(String value) => accounts[key(value)] ?? byMobile(value);
 }
 
 class YourChoicesApp extends StatefulWidget {
@@ -91,6 +97,8 @@ class YourChoicesApp extends StatefulWidget {
   @override State<YourChoicesApp> createState()=>_YourChoicesAppState();
 }
 class _YourChoicesAppState extends State<YourChoicesApp> {
+  // The app-level navigator is used by callbacks originating below MaterialApp.
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   bool loggedIn=false;
   String customerName='',customerEmail='',phone='';
   final List<CartItem> cart=[];
@@ -120,7 +128,9 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
 
   Future<bool> requestLogin() async {
     if(loggedIn)return true;
-    final ok=await Navigator.push<bool>(context,MaterialPageRoute(
+    final navigator=_navigatorKey.currentState;
+    if(navigator==null)return false;
+    final ok=await navigator.push<bool>(MaterialPageRoute(
       builder:(_)=>AuthPage(onSuccess:signIn)));
     return ok==true && loggedIn;
   }
@@ -134,20 +144,23 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
     if(!mounted)return;
     // Copy the selected items: Buy Now never merges the existing cart.
     final checkoutItems=source.map((e)=>e.copy()).toList();
-    final result=await Navigator.push<bool>(context,MaterialPageRoute(
+    final navigator=_navigatorKey.currentState;
+    if(navigator==null)return;
+    final result=await navigator.push<bool>(MaterialPageRoute(
       builder:(_)=>CheckoutPage(
         items:checkoutItems,
+        customerName:customerName,customerPhone:phone,
         addresses:addresses,
         initialAddress:defaultAddress,
         onSaveAddress:(a)=>setState(() {
           if(!addresses.contains(a))addresses.add(a);
           defaultAddress=a;
         }),
-        onPlaceOrder:(address,total,payment)=>setState(() {
+        onPlaceOrder:(address,note,total,payment,delivery)=>setState(() {
           orders.insert(0,ShopOrder(
             id:'YC${DateTime.now().millisecondsSinceEpoch}',
             date:DateTime.now().toString().substring(0,16),
-            address:address,status:'Pending',payment:payment,total:total,
+            address:address,status:'Pending',payment:payment,delivery:delivery,note:note,total:total,
             items:checkoutItems.map((e)=>'${e.product.name} (${e.variation}) × ${e.quantity}').toList(),
           ));
           if(fromCart)cart.clear();
@@ -159,6 +172,7 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
   }
 
   @override Widget build(BuildContext context)=>MaterialApp(
+    navigatorKey:_navigatorKey,
     debugShowCheckedModeBanner:false,title:'Your Choices',
     theme:ThemeData(brightness:Brightness.dark,scaffoldBackgroundColor:black,
       colorScheme:const ColorScheme.dark(primary:gold,secondary:lightGold,surface:panel),
@@ -252,9 +266,12 @@ class _StorePageState extends State<StorePage> {
   ])));
 
   Widget _drawerItem(IconData icon,String label,VoidCallback action)=>ListTile(leading:Icon(icon,color:gold),title:Text(label),onTap:(){Navigator.pop(context);action();});
-  void openProfile()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ProfilePage(
-    loggedIn:widget.loggedIn,name:widget.customerName,email:widget.customerEmail,phone:widget.phone,
-    orders:widget.orders,onLogin:widget.onLogin,onLogout:widget.onLogout,onSetLanguage:widget.onSetLanguage)));
+  void openProfile(){
+    if(!widget.loggedIn){widget.onLogin();return;}
+    Navigator.push(context,MaterialPageRoute(builder:(_)=>ProfilePage(
+      loggedIn:widget.loggedIn,name:widget.customerName,email:widget.customerEmail,phone:widget.phone,
+      orders:widget.orders,onLogin:widget.onLogin,onLogout:widget.onLogout,onSetLanguage:widget.onSetLanguage)));
+  }
   void openWishlist()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>WishlistPage(products:products,wishlist:widget.wishlist,onWishlist:widget.onWishlist,onOpen:openDetails,onAdd:(p)=>widget.onAdd(p,p.variations.first,1))));
   void openLanguage()=>showDialog(context:context,builder:(ctx)=>AlertDialog(backgroundColor:panel,title:Text(tr('ভাষা নির্বাচন','Choose Language'),style:const TextStyle(color:gold)),content:Column(mainAxisSize:MainAxisSize.min,children:[ListTile(title:const Text('বাংলা'),onTap:(){widget.onSetLanguage(true);Navigator.pop(ctx);}),ListTile(title:const Text('English'),onTap:(){widget.onSetLanguage(false);Navigator.pop(ctx);})])));
 
@@ -364,7 +381,12 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
       Container(height:250,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(20),border:Border.all(color:gold.withOpacity(.5))),child:Center(child:Text(p.image,style:const TextStyle(fontSize:110)))),
       const SizedBox(height:15),Text(p.name,style:const TextStyle(fontSize:23,color:gold,fontWeight:FontWeight.bold)),
       const SizedBox(height:8),Row(children:[Text('৳${p.price.toStringAsFixed(0)}',style:const TextStyle(fontSize:22,color:gold)),const SizedBox(width:10),Text('৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:Colors.grey,decoration:TextDecoration.lineThrough))]),
-      Text('⭐ ${p.rating}  •  ${p.stock>0?'In Stock (${p.stock})':'Out of Stock'}',style:const TextStyle(color:lightGold)),
+      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+        Row(children:[Icon(p.stock>0?Icons.check_circle:Icons.cancel,color:p.stock>0?Colors.green:Colors.red,size:14),const SizedBox(width:4),Text(p.stock>0?'In Stock':'Out of Stock',style:const TextStyle(color:lightGold,fontSize:12))]),
+        Row(children:[const Icon(Icons.star,color:gold,size:14),const SizedBox(width:3),Text('${p.rating} (Reviews)',style:const TextStyle(color:lightGold,fontSize:12))]),
+      ]),
+      const SizedBox(height:5),
+      Row(children:[const Icon(Icons.local_shipping_outlined,color:gold,size:14),const SizedBox(width:5),const Text('Estimated Delivery: 3–5 Business Days',style:TextStyle(color:Colors.grey,fontSize:11))]),
       const SizedBox(height:18),const SectionTitle('Choose Variation'),
       Wrap(spacing:8,children:p.variations.map((v)=>ChoiceChip(label:Text(v),selected:variation==v,selectedColor:gold,labelStyle:TextStyle(color:variation==v?black:cream),onSelected:(_)=>setState(()=>variation=v))).toList()),
       const SizedBox(height:14),const SectionTitle('Quantity'),
@@ -397,123 +419,138 @@ class AuthPage extends StatefulWidget {
   @override State<AuthPage>createState()=>_AuthPageState();
 }
 class _AuthPageState extends State<AuthPage> {
-  final email=TextEditingController(),password=TextEditingController(); bool obscure=true,busy=false;
+  final identifier=TextEditingController(),password=TextEditingController();
+  final name=TextEditingController(),email=TextEditingController(),mobile=TextEditingController(),confirm=TextEditingController(),otp=TextEditingController(),newPassword=TextEditingController();
+  String mode='options'; bool obscure=true,obscureConfirm=true;
   void message(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
-  Future<void> openRegistration() async {
-    final result=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>RegisterPage(onSuccess:widget.onSuccess)));
-    if(result==true&&mounted)Navigator.pop(context,true);
+  Widget field(TextEditingController c,String label,IconData icon,{bool secret=false,Widget? suffix})=>appInput(c,label,icon,obscure:secret,suffix:suffix);
+  void login(){
+    final value=identifier.text.trim(),pass=password.text;
+    if(value.isEmpty||pass.isEmpty){message('মোবাইল/ইমেইল ও পাসওয়ার্ড লিখুন।');return;}
+    final a=DemoAccounts.login(value,pass);
+    if(a==null){message('অ্যাকাউন্ট পাওয়া যায়নি অথবা পাসওয়ার্ড ভুল।');return;}
+    widget.onSuccess(a.name,a.email,a.mobile);Navigator.pop(context,true);
   }
-  void login() {
-    final e=email.text.trim().toLowerCase(),p=password.text;
-    if(e.isEmpty||p.isEmpty){message('ইমেইল ও পাসওয়ার্ড লিখুন।');return;}
-    final a=DemoAccounts.login(e,p);
-    if(a==null){message('অ্যাকাউন্ট পাওয়া যায়নি অথবা পাসওয়ার্ড ভুল। আগে Registration করুন।');return;}
-    widget.onSuccess(a.name,a.email,a.mobile);
-    Navigator.pop(context,true);
-  }
-  @override void dispose(){email.dispose();password.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Login')),body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(22),child:Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(20),border:Border.all(color:gold.withOpacity(.5))),child:Column(children:[
-    const Icon(Icons.workspace_premium,color:gold,size:65),const SizedBox(height:12),
-    const Text('YOUR CHOICES',style:TextStyle(color:gold,fontSize:22,letterSpacing:2,fontWeight:FontWeight.bold)),
-    const SizedBox(height:8),const Text('Welcome back! Login to your account.'),
-    const SizedBox(height:22),appInput(email,'Email Address',Icons.email_outlined),
-    appInput(password,'Password',Icons.lock_outline,obscure:obscure,suffix:IconButton(onPressed:()=>setState(()=>obscure=!obscure),icon:Icon(obscure?Icons.visibility:Icons.visibility_off,color:gold))),
-    const SizedBox(height:12),goldButton('LOGIN',login),
-    const SizedBox(height:12),const Text("Don't have an account?"),
-    TextButton(onPressed:openRegistration,child:const Text('CREATE A NEW ACCOUNT',style:TextStyle(color:lightGold,fontWeight:FontWeight.bold))),
-    const Text('Demo OTP: 123456. Real SMS/email OTP needs Laravel API.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:11)),
-  ])))));
-}
-
-class RegisterPage extends StatefulWidget {
-  final Function(String,String,String)onSuccess;
-  const RegisterPage({super.key,required this.onSuccess});
-  @override State<RegisterPage>createState()=>_RegisterPageState();
-}
-class _RegisterPageState extends State<RegisterPage> {
-  final name=TextEditingController(),email=TextEditingController(),mobile=TextEditingController(),password=TextEditingController(),confirm=TextEditingController(),otp=TextEditingController();
-  bool otpStep=false,obscure=true;
-  void message(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
-  void continueRegistration() {
+  void startRegistration(){
     final n=name.text.trim(),e=email.text.trim().toLowerCase(),m=mobile.text.trim();
     if(n.isEmpty||e.isEmpty||m.isEmpty||password.text.isEmpty||confirm.text.isEmpty){message('সব ঘর পূরণ করুন।');return;}
     if(!e.contains('@')||!e.contains('.')){message('সঠিক ইমেইল লিখুন।');return;}
-    if(m.length<7){message('সঠিক ফোন নম্বর লিখুন।');return;}
+    if(m.length<7){message('সঠিক মোবাইল নম্বর লিখুন।');return;}
     if(password.text.length<6){message('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');return;}
     if(password.text!=confirm.text){message('দুটি পাসওয়ার্ড মিলছে না।');return;}
     if(DemoAccounts.accounts.containsKey(e)){message('এই ইমেইল দিয়ে আগে অ্যাকাউন্ট খোলা হয়েছে।');return;}
-    setState(()=>otpStep=true);message('Demo OTP: 123456');
+    if(DemoAccounts.accounts.values.any((x)=>x.mobile==m)){message('এই মোবাইল নম্বর আগে ব্যবহার হয়েছে।');return;}
+    otp.clear();setState(()=>mode='registerOtp');message('Demo OTP: 123456');
   }
-  void verifyOtp() {
+  void verifyRegistration(){
     if(otp.text.trim()!='123456'){message('ভুল OTP। Demo OTP হলো 123456।');return;}
-    final e=email.text.trim().toLowerCase();
-    if(DemoAccounts.accounts.containsKey(e)){message('এই ইমেইল আগে নিবন্ধিত।');return;}
-    final a=DemoAccount(name.text.trim(),e,mobile.text.trim(),password.text);
-    DemoAccounts.accounts[e]=a;
-    widget.onSuccess(a.name,a.email,a.mobile);
-    Navigator.pop(context,true);
+    final a=DemoAccount(name.text.trim(),email.text.trim().toLowerCase(),mobile.text.trim(),password.text);
+    DemoAccounts.accounts[a.email]=a;widget.onSuccess(a.name,a.email,a.mobile);Navigator.pop(context,true);
   }
-  @override void dispose(){name.dispose();email.dispose();mobile.dispose();password.dispose();confirm.dispose();otp.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(otpStep?'OTP Verification':'Create Account')),body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(22),child:Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(20),border:Border.all(color:gold.withOpacity(.5))),child:Column(children:[
-    const Icon(Icons.workspace_premium,color:gold,size:65),const SizedBox(height:12),
-    const Text('YOUR CHOICES',style:TextStyle(color:gold,fontSize:22,letterSpacing:2,fontWeight:FontWeight.bold)),
-    const SizedBox(height:20),
-    if(!otpStep)...[
-      appInput(name,'Full Name',Icons.person_outline),appInput(email,'Email Address',Icons.email_outlined),
-      appInput(mobile,'Phone Number',Icons.phone_outlined),
-      appInput(password,'Password (minimum 6 characters)',Icons.lock_outline,obscure:obscure,suffix:IconButton(onPressed:()=>setState(()=>obscure=!obscure),icon:Icon(obscure?Icons.visibility:Icons.visibility_off,color:gold))),
-      appInput(confirm,'Confirm Password',Icons.lock_reset,obscure:true),
-      const SizedBox(height:12),goldButton('CONTINUE TO OTP',continueRegistration),
-    ]else...[
-      const Text('Demo verification code: 123456',style:TextStyle(color:lightGold)),
-      appInput(otp,'6 Digit OTP Code',Icons.verified_user),
-      goldButton('VERIFY OTP & CREATE ACCOUNT',verifyOtp),
-      TextButton(onPressed:()=>setState(() { otpStep=false; otp.clear(); }),child:const Text('GO BACK',style:TextStyle(color:lightGold))),
-    ],
-    const SizedBox(height:10),const Text('Demo only: real OTP delivery requires Laravel API integration.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:11)),
-  ])))));
+  void sendResetOtp(){
+    final a=DemoAccounts.find(identifier.text.trim());
+    if(a==null){message('এই মোবাইল/ইমেইলে কোনো Demo account পাওয়া যায়নি।');return;}
+    otp.clear();setState(()=>mode='resetOtp');message('Demo OTP: 123456');
+  }
+  void resetPassword(){
+    if(otp.text.trim()!='123456'){message('ভুল OTP। Demo OTP হলো 123456।');return;}
+    if(newPassword.text.length<6){message('নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');return;}
+    final a=DemoAccounts.find(identifier.text.trim());if(a==null)return;
+    a.password=newPassword.text;message('Password updated. Please sign in.');setState(()=>mode='login');
+  }
+  @override void dispose(){identifier.dispose();password.dispose();name.dispose();email.dispose();mobile.dispose();confirm.dispose();otp.dispose();newPassword.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final title=mode=='register'?'Create Your Account':mode=='registerOtp'||mode=='resetOtp'?'OTP Verification':mode=='forgot'?'Forgot Password':mode=='login'?'Login to Your Account':'Welcome to Your Choices';
+    return Scaffold(backgroundColor:black,body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:AnimatedSwitcher(duration:const Duration(milliseconds:280),child:Container(key:ValueKey(mode),width:520,padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.55))),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      const Icon(Icons.workspace_premium,color:gold,size:58),const SizedBox(height:10),
+      const Text('YOUR CHOICES',textAlign:TextAlign.center,style:TextStyle(color:gold,fontSize:23,letterSpacing:2,fontWeight:FontWeight.bold)),
+      const SizedBox(height:7),Text(title,textAlign:TextAlign.center,style:const TextStyle(color:lightGold,fontSize:18,fontWeight:FontWeight.bold)),
+      const SizedBox(height:20),
+      if(mode=='options')...[
+        const Text('Sign in to your account or create a new account.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70)),const SizedBox(height:20),
+        goldButton('SIGN IN / LOGIN',()=>setState(()=>mode='login')),const SizedBox(height:10),
+        OutlinedButton(onPressed:()=>setState(()=>mode='register'),style:OutlinedButton.styleFrom(foregroundColor:lightGold,side:const BorderSide(color:gold),padding:const EdgeInsets.symmetric(vertical:15)),child:const Text('CREATE ACCOUNT / SIGN UP')),
+      ]else if(mode=='login')...[
+        field(identifier,'Mobile Number or Email',Icons.person_outline),
+        field(password,'Password',Icons.lock_outline,secret:obscure,suffix:IconButton(onPressed:()=>setState(()=>obscure=!obscure),icon:Icon(obscure?Icons.visibility:Icons.visibility_off,color:gold))),
+        Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>setState(()=>mode='forgot'),child:const Text('Forgot Password?',style:TextStyle(color:lightGold)))),
+        goldButton('SIGN IN',login),const SizedBox(height:8),
+        TextButton(onPressed:()=>setState(()=>mode='register'),child:const Text('CREATE A NEW ACCOUNT',style:TextStyle(color:lightGold,fontWeight:FontWeight.bold))),
+      ]else if(mode=='register')...[
+        field(name,'Full Name',Icons.person_outline),field(mobile,'Mobile Number',Icons.phone_outlined),field(email,'Email Address',Icons.email_outlined),
+        field(password,'Password',Icons.lock_outline,secret:obscure),field(confirm,'Confirm Password',Icons.lock_reset,secret:obscureConfirm),
+        const SizedBox(height:8),goldButton('CONTINUE TO OTP',startRegistration),
+        TextButton(onPressed:()=>setState(()=>mode='login'),child:const Text('ALREADY HAVE AN ACCOUNT? SIGN IN',style:TextStyle(color:lightGold))),
+      ]else if(mode=='registerOtp')...[
+        const Text('Demo verification code: 123456',textAlign:TextAlign.center,style:TextStyle(color:lightGold)),field(otp,'6 Digit OTP Code',Icons.verified_user),
+        goldButton('VERIFY OTP & CREATE ACCOUNT',verifyRegistration),TextButton(onPressed:()=>setState(()=>mode='register'),child:const Text('GO BACK',style:TextStyle(color:lightGold))),
+      ]else if(mode=='forgot')...[
+        const Text('Enter your registered mobile number or email.',style:TextStyle(color:Colors.white70)),field(identifier,'Mobile Number or Email',Icons.person_outline),
+        goldButton('SEND OTP',sendResetOtp),TextButton(onPressed:()=>setState(()=>mode='login'),child:const Text('BACK TO SIGN IN',style:TextStyle(color:lightGold))),
+      ]else if(mode=='resetOtp')...[
+        const Text('Demo verification code: 123456',textAlign:TextAlign.center,style:TextStyle(color:lightGold)),field(otp,'OTP Code',Icons.verified_user),field(newPassword,'New Password',Icons.lock_reset,secret:true),
+        goldButton('VERIFY & RESET PASSWORD',resetPassword),TextButton(onPressed:()=>setState(()=>mode='forgot'),child:const Text('GO BACK',style:TextStyle(color:lightGold))),
+      ],
+      const SizedBox(height:12),const Text('Demo only: OTP code is 123456. Real SMS/email verification requires Laravel API integration.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
+      if(mode!='options')TextButton(onPressed:()=>setState(()=>mode='options'),child:const Text('BACK',style:TextStyle(color:lightGold))),
+    ])))))));
+  }
 }
 
 class CheckoutPage extends StatefulWidget {
-  final List<CartItem>items;final List<String>addresses;final String initialAddress;
-  final Function(String)onSaveAddress;final Function(String,double,String)onPlaceOrder;
-  const CheckoutPage({super.key,required this.items,required this.addresses,required this.initialAddress,required this.onSaveAddress,required this.onPlaceOrder});
+  final List<CartItem>items;final String customerName,customerPhone;final List<String>addresses;final String initialAddress;
+  final Function(String)onSaveAddress;final Function(String,String,double,String,String)onPlaceOrder;
+  const CheckoutPage({super.key,required this.items,required this.customerName,required this.customerPhone,required this.addresses,required this.initialAddress,required this.onSaveAddress,required this.onPlaceOrder});
   @override State<CheckoutPage>createState()=>_CheckoutPageState();
 }
 class _CheckoutPageState extends State<CheckoutPage> {
-  late List<String>saved;late String selected;final address=TextEditingController(),coupon=TextEditingController();
-  String payment='Cash on Delivery',couponMessage='';bool applied=false;
+  late List<String>saved;late String selected;late TextEditingController address,name,phone;
+  final note=TextEditingController();int step=0;bool submitting=false;String delivery='Standard Delivery',payment='Cash on Delivery';
   double get subtotal=>widget.items.fold(0,(s,e)=>s+e.product.price*e.quantity);
-  double get discount=>applied?subtotal*.10:0;double get total=>subtotal-discount;
-  @override void initState(){super.initState();saved=List.from(widget.addresses);selected=widget.initialAddress;}
-  void saveAddress(){final a=address.text.trim();if(a.isEmpty)return;setState((){if(!saved.contains(a))saved.add(a);selected=a;});widget.onSaveAddress(a);address.clear();}
-  void applyCoupon()=>setState((){applied=coupon.text.trim().toUpperCase()=='WELCOME10';couponMessage=applied?'10% discount applied!':'Invalid coupon code.';});
-  void confirm(){if(selected.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please add a delivery address.')));return;}widget.onPlaceOrder(selected,total,payment);Navigator.pop(context,true);}
-  @override void dispose(){address.dispose();coupon.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Checkout')),body:ListView(padding:const EdgeInsets.all(16),children:[
-    const SectionTitle('Order Summary'),const SizedBox(height:8),
-    ...widget.items.map((e)=>ListTile(tileColor:panel,leading:Text(e.product.image,style:const TextStyle(fontSize:28)),title:Text(e.product.name),subtitle:Text('${e.variation} • Qty: ${e.quantity}'),trailing:Text('৳${(e.product.price*e.quantity).round()}',style:const TextStyle(color:gold)))),
-    const SizedBox(height:18),const SectionTitle('Delivery Address'),
-    if(saved.isEmpty)const Text('Add your delivery address below.'),
-    ...saved.map((a)=>RadioListTile<String>(value:a,groupValue:selected,activeColor:gold,title:Text(a),onChanged:(v)=>setState(()=>selected=v??''))),
-    TextField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Add delivery address',hintText:'House, road, area, district, Bangladesh')),
-    OutlinedButton(onPressed:saveAddress,child:const Text('SAVE ADDRESS',style:TextStyle(color:gold))),
-    const SizedBox(height:18),const SectionTitle('Coupon Code'),
-    Row(children:[Expanded(child:TextField(controller:coupon,decoration:const InputDecoration(hintText:'Try WELCOME10'))),const SizedBox(width:8),ElevatedButton(onPressed:applyCoupon,style:ElevatedButton.styleFrom(backgroundColor:gold,foregroundColor:black),child:const Text('APPLY'))]),
-    if(couponMessage.isNotEmpty)Text(couponMessage,style:TextStyle(color:applied?Colors.green:Colors.redAccent)),
-    const SizedBox(height:18),const SectionTitle('Payment Method'),
-    RadioListTile<String>(value:'Cash on Delivery',groupValue:payment,activeColor:gold,title:const Text('Cash on Delivery'),onChanged:(v)=>setState(()=>payment=v!)),
-    RadioListTile<String>(value:'Online Payment (Demo)',groupValue:payment,activeColor:gold,title:const Text('Online Payment (Demo)'),onChanged:(v)=>setState(()=>payment=v!)),
-    const Divider(color:gold),summaryRow('Subtotal',subtotal),summaryRow('Discount',-discount),summaryRow('Delivery',0),const Divider(color:gold),summaryRow('Total',total,bold:true),
-    const SizedBox(height:16),goldButton('CONFIRM ORDER',confirm),
-    const SizedBox(height:10),const Text('Demo checkout only. Connect Laravel/payment gateway for real order processing.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:11)),
+  double get shipping=>delivery=='Standard Delivery'?80:150;
+  double get total=>subtotal+shipping;
+  @override void initState(){super.initState();saved=List.from(widget.addresses);selected=widget.initialAddress;address=TextEditingController(text:selected);name=TextEditingController(text:widget.customerName);phone=TextEditingController(text:widget.customerPhone);}
+  void saveAddress(){final a=address.text.trim();if(a.isEmpty)return;setState((){if(!saved.contains(a))saved.add(a);selected=a;});widget.onSaveAddress(a);}
+  void nextToPayment(){if(name.text.trim().isEmpty||phone.text.trim().isEmpty||address.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please complete name, mobile number and delivery address.')));return;}saveAddress();setState(()=>step=1);}
+  void nextToReview()=>setState(()=>step=2);
+  void confirm(){if(submitting)return;if(name.text.trim().isEmpty||phone.text.trim().isEmpty||address.text.trim().isEmpty)return;setState(()=>submitting=true);widget.onPlaceOrder(address.text.trim(),note.text.trim(),total,payment,delivery);Navigator.pop(context,true);}
+  @override void dispose(){address.dispose();name.dispose();phone.dispose();note.dispose();super.dispose();}
+  Widget heading(String t)=>Padding(padding:const EdgeInsets.only(bottom:10,top:8),child:SectionTitle(t));
+  Widget summary()=>Card(color:panel,child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[...widget.items.map((e)=>ListTile(contentPadding:EdgeInsets.zero,leading:Text(e.product.image,style:const TextStyle(fontSize:27)),title:Text(e.product.name),subtitle:Text('${e.variation} • Qty: ${e.quantity}'),trailing:Text('৳${(e.product.price*e.quantity).round()}',style:const TextStyle(color:gold)))),const Divider(color:gold),summaryRow('Subtotal',subtotal),summaryRow('Delivery',shipping),const Divider(color:gold),summaryRow('Total',total,bold:true)])));
+  Widget summaryRow(String label,double value,{bool bold=false})=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(label),Text('৳${value.toStringAsFixed(0)}',style:TextStyle(color:gold,fontSize:bold?20:15,fontWeight:bold?FontWeight.bold:FontWeight.normal))]));
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(step==0?'Checkout':step==1?'Payment Options':'Review Your Order'),leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>step==0?Navigator.pop(context):setState(()=>step--))),body:ListView(padding:const EdgeInsets.all(16),children:[
+    Row(children:[for(int i=0;i<3;i++)Expanded(child:Container(height:4,margin:const EdgeInsets.symmetric(horizontal:3),decoration:BoxDecoration(color:i<=step?gold:Colors.white24,borderRadius:BorderRadius.circular(5))))]),const SizedBox(height:16),
+    if(step==0)...[
+      heading('Customer Information'),
+      TextField(controller:name,decoration:const InputDecoration(labelText:'Full Name *',prefixIcon:Icon(Icons.person_outline,color:gold))),
+      TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Mobile Number *',prefixIcon:Icon(Icons.phone_outlined,color:gold))),
+      const SizedBox(height:14),heading('Delivery Address'),
+      if(saved.isNotEmpty)...saved.map((a)=>RadioListTile<String>(value:a,groupValue:selected,activeColor:gold,title:Text(a),onChanged:(v){setState((){selected=v??'';address.text=selected;});})),
+      TextField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Full Delivery Address *',hintText:'House, road, area, thana, district',prefixIcon:Icon(Icons.location_on_outlined,color:gold))),
+      Align(alignment:Alignment.centerRight,child:TextButton(onPressed:saveAddress,child:const Text('SAVE ADDRESS',style:TextStyle(color:lightGold)))),
+      heading('Customer Note (Optional)'),TextField(controller:note,maxLines:3,decoration:const InputDecoration(hintText:'Any special instructions for your order?')),
+      heading('Shipping / Delivery Method'),
+      RadioListTile<String>(value:'Standard Delivery',groupValue:delivery,activeColor:gold,title:const Text('Standard Delivery'),subtitle:const Text('৳80'),onChanged:(v)=>setState(()=>delivery=v!)),
+      RadioListTile<String>(value:'Express Delivery',groupValue:delivery,activeColor:gold,title:const Text('Express Delivery'),subtitle:const Text('৳150'),onChanged:(v)=>setState(()=>delivery=v!)),
+      heading('Order Summary'),summary(),const SizedBox(height:16),goldButton('PROCEED TO PAYMENT',nextToPayment),
+    ]else if(step==1)...[
+      heading('Select Payment Method'),
+      for(final method in ['Cash on Delivery','bKash','Nagad','Debit / Credit Card'])RadioListTile<String>(value:method,groupValue:payment,activeColor:gold,title:Text(method),onChanged:(v)=>setState(()=>payment=v!)),
+      const SizedBox(height:10),summary(),const SizedBox(height:16),goldButton('CONFIRM YOUR PAYMENT',nextToReview),
+    ]else...[
+      heading('Review Your Order'),summary(),
+      Card(color:panel,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const SectionTitle('Customer Details'),const SizedBox(height:8),Text('Name: ${name.text}'),Text('Mobile: ${phone.text}'),Text('Address: ${address.text}'),Text('Note: ${note.text.isEmpty?'No note':note.text}'),
+        const Divider(color:gold),const SectionTitle('Delivery & Payment'),Text('Delivery: $delivery'),Text('Payment: $payment'),
+      ]))),const SizedBox(height:16),goldButton(submitting?'PLEASE WAIT...':'CONFIRM YOUR ORDER',submitting?null:confirm),
+    ],
+    const SizedBox(height:14),const Text('Demo checkout only. Real order processing and payment require backend/API integration.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
   ]));
-  Widget summaryRow(String label,double value,{bool bold=false})=>Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text(label),Text('৳${value.toStringAsFixed(0)}',style:TextStyle(color:gold,fontSize:bold?20:15,fontWeight:bold?FontWeight.bold:FontWeight.normal))]));
 }
 
 class OrdersPage extends StatelessWidget {
   final List<ShopOrder>orders;final bool showAppBar;const OrdersPage({super.key,required this.orders,this.showAppBar=true});
-  @override Widget build(BuildContext context)=>Scaffold(appBar:showAppBar?AppBar(title:const Text('My Orders')):null,body:orders.isEmpty?const EmptyPage(icon:Icons.receipt_long,title:'No orders yet',subtitle:'Your orders will appear here.'):ListView.builder(padding:const EdgeInsets.all(14),itemCount:orders.length,itemBuilder:(_,i){final o=orders[i];return Card(color:panel,child:ExpansionTile(iconColor:gold,collapsedIconColor:gold,title:Text(o.id,style:const TextStyle(color:gold)),subtitle:Text('${o.date} • ${o.status} • ৳${o.total.toStringAsFixed(0)}'),children:[...o.items.map((e)=>ListTile(title:Text(e))),ListTile(leading:const Icon(Icons.location_on,color:gold),title:Text(o.address)),ListTile(leading:const Icon(Icons.payment,color:gold),title:Text(o.payment)),const ListTile(title:Text('Tracking status: Pending'))]));}));
+  @override Widget build(BuildContext context)=>Scaffold(appBar:showAppBar?AppBar(title:const Text('My Orders')):null,body:orders.isEmpty?const EmptyPage(icon:Icons.receipt_long,title:'No orders yet',subtitle:'Your orders will appear here.'):ListView.builder(padding:const EdgeInsets.all(14),itemCount:orders.length,itemBuilder:(_,i){final o=orders[i];return Card(color:panel,child:ExpansionTile(iconColor:gold,collapsedIconColor:gold,title:Text(o.id,style:const TextStyle(color:gold)),subtitle:Text('${o.date} • ${o.status} • ৳${o.total.toStringAsFixed(0)}'),children:[...o.items.map((e)=>ListTile(title:Text(e))),ListTile(leading:const Icon(Icons.location_on,color:gold),title:Text(o.address)),ListTile(leading:const Icon(Icons.payment,color:gold),title:Text(o.payment)),ListTile(leading:const Icon(Icons.local_shipping,color:gold),title:Text(o.delivery)),if(o.note.isNotEmpty)ListTile(leading:const Icon(Icons.note_alt_outlined,color:gold),title:Text(o.note)),const ListTile(title:Text('Tracking status: Pending'))]));}));
 }
 
 class CartTile extends StatelessWidget {
