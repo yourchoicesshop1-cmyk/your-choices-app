@@ -170,32 +170,6 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
   });
 
 
-  Future<void> syncProductsToWebsite() async {
-    final url = Uri.parse('https://yourchoices.shop/api/sync-products');
-    try {
-      final response = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'products': products.map((p) => {
-            'name': p.name,
-            'price': p.price,
-            'category': p.category,
-            'description': p.description,
-          }).toList()
-        }),
-      );
-
-      if (response.statusCode == 200) {
-        debugPrint('Products synced successfully!');
-      } else {
-        debugPrint('Failed to sync. Status code: ${response.statusCode}');
-      }
-    } catch (e) {
-      debugPrint('Error syncing products: $e');
-    }
-  }
-
   void signIn(String n, String e, String m) => setState(() {
     loggedIn = true;
     customerName = n;
