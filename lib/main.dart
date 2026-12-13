@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import
+  final double total; 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const black = Color(0xFF090909);
@@ -50,7 +51,6 @@ class CartItem {
 
 class ShopOrder {
   final String id, date, address, status, payment;
-  final double total;
   final List<String> items;
   ShopOrder({required this.id, required this.date, required this.address,
     required this.status, required this.payment, required this.total,
@@ -117,7 +117,8 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
     loggedIn=true; customerName=n; customerEmail=e; phone=m;
   });
   void signOut()=>setState(() {loggedIn=false;customerName='';customerEmail='';phone='';});
-    Future<bool> requestLogin() async {
+
+  Future<bool> requestLogin() async {
     if(loggedIn)return true;
     final ok=await Navigator.push<bool>(context,MaterialPageRoute(
       builder:(_)=>AuthPage(onSuccess:signIn)));
@@ -275,24 +276,6 @@ class _StorePageState extends State<StorePage> {
       const SizedBox(height:14),
       TextField(onChanged:(v)=>setState(()=>search=v),decoration:InputDecoration(hintText:tr('পণ্য খুঁজুন...','Search products...'),prefixIcon:const Icon(Icons.search,color:gold),filled:true,fillColor:panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
       const SizedBox(height:12),
-        Widget homePage() {
-    final shown=products.where((p)=>(category=='All'||p.category==category)&&
-      (subcategory.isEmpty || p.subcategory==subcategory)&&
-      (search.isEmpty || p.name.toLowerCase().contains(search.toLowerCase()) || p.category.toLowerCase().contains(search.toLowerCase()) || p.subcategory.toLowerCase().contains(search.toLowerCase()) || p.variations.any((v)=>v.toLowerCase().contains(search.toLowerCase()))) && p.price<=maxPrice).toList();
-    return ListView(padding:const EdgeInsets.all(15),children:[
-      SizedBox(height:155,child:PageView(children:[
-        _hero(tr('নতুন কালেকশন আবিষ্কার করুন','DISCOVER THE NEW COLLECTION'),tr('আপনার পছন্দের পণ্য, সহজ অর্ডার','Your style. Your choice. Easy ordering.'),Icons.auto_awesome),
-        _hero(tr('স্মার্ট শপিং, দারুণ সাশ্রয়','SMART SHOPPING, GREAT VALUE'),tr('প্রতিদিনের প্রয়োজনীয় পণ্য এক জায়গায়','Everyday essentials in one place.'),Icons.shopping_bag_outlined),
-        _hero(tr('বিশ্বস্ত হোম ডেলিভারি','RELIABLE HOME DELIVERY'),tr('বাংলাদেশজুড়ে সহজে অর্ডার করুন','Easy ordering with home delivery across Bangladesh.'),Icons.local_shipping_outlined),
-      ])),
-      const SizedBox(height:8),
-      Text(tr('নমুনা ক্যাটালগ: পণ্যের দাম ও স্টক উদাহরণ হিসেবে দেখানো হয়েছে।','Sample catalog: product prices and stock are illustrative examples.'),style:const TextStyle(color:Colors.white54,fontSize:10)),
-      const SizedBox(height:10),
-      Row(children:[Expanded(child:Text(tr('জনপ্রিয় ক্যাটাগরি','Shop by Category'),style:const TextStyle(color:gold,fontWeight:FontWeight.bold,fontSize:18))),TextButton(onPressed:()=>goTab(1),child:Text(tr('সব দেখুন','View all')))]),
-      SizedBox(height:106,child:ListView(scrollDirection:Axis.horizontal,children:shopCategories.keys.map((c)=>GestureDetector(onTap:(){setState((){category=c;subcategory='';});goTab(0);},child:Container(width:105,margin:const EdgeInsets.only(right:10),padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:gold.withOpacity(.35))),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(_categoryIcon(c),color:gold,size:28),const SizedBox(height:7),Text(_categoryLabel(c),textAlign:TextAlign.center,maxLines:2,style:const TextStyle(fontSize:11))])))).toList())),
-      const SizedBox(height:14),
-      TextField(onChanged:(v)=>setState(()=>search=v),decoration:InputDecoration(hintText:tr('পণ্য খুঁজুন...','Search products...'),prefixIcon:const Icon(Icons.search,color:gold),filled:true,fillColor:panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
-      const SizedBox(height:12),
       SectionTitle(tr('ক্যাটাগরি অনুযায়ী','Filter by category')),
       Wrap(spacing:7,runSpacing:4,children:['All',...shopCategories.keys].map((c)=>ChoiceChip(label:Text(c=='All'?tr('সব','All'):_categoryLabel(c)),selected:category==c,selectedColor:gold,labelStyle:TextStyle(color:category==c?black:cream,fontSize:11),onSelected:(_)=>setState((){category=c;subcategory='';}))).toList()),
       SectionTitle(tr('সর্বোচ্চ দাম','Maximum price')),
@@ -331,7 +314,8 @@ class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key,required this.loggedIn,required this.name,required this.email,required this.phone,required this.orders,required this.onLogin,required this.onLogout,required this.onSetLanguage});
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(tr('প্রোফাইল','Profile'))),body:ListView(padding:const EdgeInsets.all(16),children:[const Icon(Icons.account_circle,color:gold,size:75),Center(child:Text(loggedIn?name:tr('অতিথি','Welcome Guest'),style:const TextStyle(color:gold,fontSize:22))),if(loggedIn)...[ListTile(leading:const Icon(Icons.email_outlined,color:gold),title:Text(email),subtitle:Text(phone)),ListTile(leading:const Icon(Icons.receipt_long,color:gold),title:Text(tr('আমার অর্ডার','My Orders')),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrdersPage(orders:orders)))),goldButton(tr('লগআউট','Logout'),onLogout)]else goldButton(tr('লগইন / রেজিস্ট্রেশন','Login / Register'),()=>onLogin()),ListTile(leading:const Icon(Icons.language,color:gold),title:Text(tr('ভাষা পরিবর্তন','Change Language')),subtitle:const Text('বাংলা / English'),onTap:()=>showDialog(context:context,builder:(ctx)=>AlertDialog(backgroundColor:panel,title:Text(tr('ভাষা নির্বাচন','Choose Language')),content:Column(mainAxisSize:MainAxisSize.min,children:[ListTile(title:const Text('বাংলা'),onTap:(){onSetLanguage(true);Navigator.pop(ctx);Navigator.pop(context);}),ListTile(title:const Text('English'),onTap:(){onSetLanguage(false);Navigator.pop(ctx);Navigator.pop(context);})])))),ListTile(leading:const Icon(Icons.support_agent,color:gold),title:Text(tr('কাস্টমার সাপোর্ট','Customer Support')),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SupportPage()))),const ShopFooter()]));
 }
-      class ShopFooter extends StatelessWidget {
+
+class ShopFooter extends StatelessWidget {
   const ShopFooter({super.key});
   Widget section(String bn,String en,List<String> items)=>ExpansionTile(tilePadding:EdgeInsets.zero,collapsedIconColor:gold,iconColor:gold,title:Text(tr(bn,en),style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),children:items.map((v)=>ListTile(dense:true,contentPadding:const EdgeInsets.only(left:12),title:Text(v.split('|')[isBangla.value?0:1],style:const TextStyle(fontSize:12,color:Colors.white70)))).toList());
   @override Widget build(BuildContext context)=>Container(margin:const EdgeInsets.only(top:18),padding:const EdgeInsets.all(16),decoration:const BoxDecoration(color:black,border:Border(top:BorderSide(color:gold,width:1))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -440,7 +424,8 @@ class _AuthPageState extends State<AuthPage> {
     const Text('Demo OTP: 123456. Real SMS/email OTP needs Laravel API.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:11)),
   ])))));
 }
-      class RegisterPage extends StatefulWidget {
+
+class RegisterPage extends StatefulWidget {
   final Function(String,String,String)onSuccess;
   const RegisterPage({super.key,required this.onSuccess});
   @override State<RegisterPage>createState()=>_RegisterPageState();
