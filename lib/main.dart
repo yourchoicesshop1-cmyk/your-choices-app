@@ -502,48 +502,301 @@ class _StorePageState extends State<StorePage> {
     ]));
 
   Widget homePage() {
-    final shown=_products.where((p)=>(category=='All'||p.category==category)&&
-      (subcategory.isEmpty || p.subcategory==subcategory)&&
-      (search.isEmpty || p.name.toLowerCase().contains(search.toLowerCase()) || p.category.toLowerCase().contains(search.toLowerCase()) || p.subcategory.toLowerCase().contains(search.toLowerCase()) || p.variations.any((v)=>v.toLowerCase().contains(search.toLowerCase()))) && p.price<=maxPrice).toList();
-    final topProducts = shown;
-    return Container(color:Colors.white, child:RefreshIndicator(onRefresh:()=>_loadProducts(reset:true), child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.only(bottom:18), children:[
-      SizedBox(height:225, child:Stack(children:[
-        PageView.builder(itemCount:_homeSlides.length,itemBuilder:(context,index)=>Stack(fit:StackFit.expand,children:[
-          _homeImage(_homeSlides[index]),
-          Container(decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.centerLeft,end:Alignment.centerRight,colors:[Color(0x99000000),Colors.transparent]))),
-          Positioned(left:20,top:30,bottom:24,width:220,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
-            const Text('FASHION & BEAUTY',style:TextStyle(color:Color(0xFFFFD84D),fontWeight:FontWeight.w900,fontSize:15,letterSpacing:1)),
-            const SizedBox(height:5),const Text('Look Beautiful\nFeel Confident',style:TextStyle(color:Colors.white,fontSize:27,fontWeight:FontWeight.w900,height:1.05)),
-            const SizedBox(height:13),Container(decoration:BoxDecoration(color:const Color(0xFFFFD329),borderRadius:BorderRadius.circular(25),boxShadow:[BoxShadow(color:gold.withOpacity(.45),blurRadius:12)]),padding:const EdgeInsets.symmetric(horizontal:18,vertical:9),child:const Text('Shop Now  →',style:TextStyle(color:Colors.black,fontWeight:FontWeight.w900))),
-          ])),
-        ])),
-        Positioned(bottom:10,left:0,right:0,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(4,(i)=>Container(margin:const EdgeInsets.symmetric(horizontal:3),width:8,height:8,decoration:BoxDecoration(color:i==0?gold:Colors.white70,shape:BoxShape.circle))))),
-      ])),
-      Container(padding:const EdgeInsets.symmetric(vertical:12),decoration:BoxDecoration(color:Colors.white,borderRadius:const BorderRadius.vertical(bottom:Radius.circular(28)),boxShadow:[BoxShadow(color:gold.withOpacity(.18),blurRadius:10)]),child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-        _quickCategory(Icons.phone_android,'Phones','Mobile Accessories'),_quickCategory(Icons.desktop_windows,'Electronics','Electronics'),_quickCategory(Icons.checkroom,'Fashion','Fashion'),_quickCategory(Icons.face_retouching_natural, 'Cosmetics','Beauty & Cosmetics'),_quickCategory(Icons.more_horiz,'More','All'),
-      ])),
-      Padding(padding:const EdgeInsets.fromLTRB(14,12,14,0),child:Container(height:94,decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),border:Border.all(color:gold,width:1.3),boxShadow:[BoxShadow(color:gold.withOpacity(.2),blurRadius:8)]),clipBehavior:Clip.antiAlias,child:Stack(fit:StackFit.expand,children:[
-        _homeImage('https://images.unsplash.com/photo-1607082349566-187342175e2f?w=1200&q=90'),Container(color:Colors.black.withOpacity(.55)),
-        const Center(child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('Free Delivery',style:TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w900,fontStyle:FontStyle.italic)),Text('On First Order',style:TextStyle(color:Color(0xFFFFD329),fontSize:19,fontWeight:FontWeight.bold))]))
-      ])))),
-      _homeHeading('Top Categories',Icons.workspace_premium,()=>goTab(1)),
-      SizedBox(height:145,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:[
-        for(final item in ['Fashion','Home & Living','Electronics','Beauty & Care']) GestureDetector(onTap:()=>goTab(1),child:Container(width:145,margin:const EdgeInsets.only(right:10),decoration:BoxDecoration(color:const Color(0xFFF7F7F7),borderRadius:BorderRadius.circular(14),border:Border.all(color:gold.withOpacity(.22)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.07),blurRadius:5)]),clipBehavior:Clip.antiAlias,child:Column(children:[Expanded(child:_homeImage(_homeCategoryImage(item))),Container(width:double.infinity,padding:const EdgeInsets.symmetric(vertical:8),color:const Color(0xFFF3F3F3),child:Text(item,textAlign:TextAlign.center,style:const TextStyle(color:Colors.black,fontWeight:FontWeight.w700,fontSize:12)))]))),
-      ])),
-      _homeHeading('Trending Products',Icons.local_fire_department,()=>goTab(1)),
-      Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:topProducts.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,childAspectRatio:.70,crossAxisSpacing:10,mainAxisSpacing:10),itemBuilder:(context,i){final p=topProducts[i];final discount=p.oldPrice>0?((p.oldPrice-p.price)/p.oldPrice*100).round():0;return GestureDetector(onTap:()=>openDetails(p),child:Container(decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(17),border:Border.all(color:gold.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.10),blurRadius:7,offset:const Offset(0,3))]),clipBehavior:Clip.antiAlias,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Expanded(child:Stack(fit:StackFit.expand,children:[ProductImage(url:p.image, fit:BoxFit.cover),if(discount>0) Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:Colors.red,borderRadius:BorderRadius.circular(14)),child:Text('-$discount%',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:11)))),Positioned(right:2,top:2,child:IconButton(onPressed:()=>widget.onWishlist(p),icon:Icon(widget.wishlist.contains(p.id)?Icons.favorite:Icons.favorite_border,color:Colors.black,size:25))) ])),
-        Padding(padding:const EdgeInsets.fromLTRB(9,7,9,2),child:Text(p.name,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.black,fontSize:13,fontWeight:FontWeight.w800))),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:9),child:Row(children:[const Icon(Icons.star,color:Color(0xFFFFC400),size:14),Text(p.rating > 0 ? ' ${p.rating.toStringAsFixed(1)}  (Reviews)' : ' No reviews yet',style:const TextStyle(color:Colors.black87,fontSize:10))])),
-        Padding(padding:const EdgeInsets.fromLTRB(9,4,8,8),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('৳${p.price.toStringAsFixed(0)}',style:const TextStyle(color:Colors.black,fontSize:18,fontWeight:FontWeight.w900)),if(p.oldPrice>p.price) Text('৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:Colors.grey,fontSize:11,decoration:TextDecoration.lineThrough))])),IconButton(onPressed:()=>widget.onAdd(p,p.variations.first,1),style:IconButton.styleFrom(backgroundColor:const Color(0xFFFFD329),foregroundColor:Colors.black),icon:const Icon(Icons.shopping_cart,size:20))]))
-      ])));})),
-      if(shown.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No products found',style:TextStyle(color:Colors.black))),
-      const SizedBox(height:12),
-      if (_isLoadingProducts && _products.isEmpty) const Padding(padding:EdgeInsets.all(24),child:Center(child:CircularProgressIndicator(color:gold))),
-      if (_productError != null && _products.isEmpty) Padding(padding:const EdgeInsets.all(18),child:Column(children:[Text('পণ্য লোড করা যায়নি: $_productError',style:const TextStyle(color:Colors.red)),const SizedBox(height:8),ElevatedButton(onPressed:()=>_loadProducts(reset:true),child:const Text('আবার চেষ্টা করুন'))])),
-      if (_isLoadingMore) const Padding(padding:EdgeInsets.all(18),child:Center(child:CircularProgressIndicator(color:gold))),
-      const ShopFooter(),
-    ]))); 
+    final shown = _products.where((p) {
+      final matchesCategory = category == 'All' || p.category == category;
+      final matchesSubcategory = subcategory.isEmpty || p.subcategory == subcategory;
+      final query = search.toLowerCase();
+      final matchesSearch = query.isEmpty ||
+          p.name.toLowerCase().contains(query) ||
+          p.category.toLowerCase().contains(query) ||
+          p.subcategory.toLowerCase().contains(query) ||
+          p.variations.any((v) => v.toLowerCase().contains(query));
+      return matchesCategory && matchesSubcategory && matchesSearch && p.price <= maxPrice;
+    }).toList();
+
+    return Container(
+      color: Colors.white,
+      child: RefreshIndicator(
+        onRefresh: () => _loadProducts(reset: true),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 18),
+          children: [
+            SizedBox(
+              height: 225,
+              child: Stack(
+                children: [
+                  PageView.builder(
+                    itemCount: _homeSlides.length,
+                    itemBuilder: (context, index) => Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        _homeImage(_homeSlides[index]),
+                        Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [Color(0x99000000), Colors.transparent],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 20,
+                          top: 30,
+                          bottom: 24,
+                          width: 220,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text(
+                                'FASHION & BEAUTY',
+                                style: TextStyle(color: Color(0xFFFFD84D), fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 1),
+                              ),
+                              const SizedBox(height: 5),
+                              const Text(
+                                'Look Beautiful\nFeel Confident',
+                                style: TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w900, height: 1.05),
+                              ),
+                              const SizedBox(height: 13),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFD329),
+                                  borderRadius: BorderRadius.circular(25),
+                                  boxShadow: [BoxShadow(color: gold.withOpacity(.45), blurRadius: 12)],
+                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                                child: const Text('Shop Now  →', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 10,
+                    left: 0,
+                    right: 0,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(
+                        _homeSlides.length,
+                        (i) => Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(color: i == 0 ? gold : Colors.white70, shape: BoxShape.circle),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+                boxShadow: [BoxShadow(color: gold.withOpacity(.18), blurRadius: 10)],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _quickCategory(Icons.phone_android, 'Phones', 'Mobile Accessories'),
+                  _quickCategory(Icons.desktop_windows, 'Electronics', 'Electronics'),
+                  _quickCategory(Icons.checkroom, 'Fashion', 'Fashion'),
+                  _quickCategory(Icons.face_retouching_natural, 'Cosmetics', 'Beauty & Cosmetics'),
+                  _quickCategory(Icons.more_horiz, 'More', 'All'),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+              child: Container(
+                height: 94,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: gold, width: 1.3),
+                  boxShadow: [BoxShadow(color: gold.withOpacity(.2), blurRadius: 8)],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _homeImage('https://images.unsplash.com/photo-1607082349566-187342175e2f?w=1200&q=90'),
+                    Container(color: Colors.black.withOpacity(.55)),
+                    const Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text('Free Delivery', style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic)),
+                          Text('On First Order', style: TextStyle(color: Color(0xFFFFD329), fontSize: 19, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            _homeHeading('Top Categories', Icons.workspace_premium, () => goTab(1)),
+            SizedBox(
+              height: 145,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  for (final item in ['Fashion', 'Home & Living', 'Electronics', 'Beauty & Care'])
+                    GestureDetector(
+                      onTap: () => goTab(1),
+                      child: Container(
+                        width: 145,
+                        margin: const EdgeInsets.only(right: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF7F7F7),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: gold.withOpacity(.22)),
+                          boxShadow: [BoxShadow(color: Colors.black.withOpacity(.07), blurRadius: 5)],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            Expanded(child: _homeImage(_homeCategoryImage(item))),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              color: const Color(0xFFF3F3F3),
+                              child: Text(item, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700, fontSize: 12)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _homeHeading('Trending Products', Icons.local_fire_department, () => goTab(1)),
+            if (_isLoadingProducts && _products.isEmpty)
+              const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: gold))),
+            if (_productError != null && _products.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  children: [
+                    Text('পণ্য লোড করা যায়নি: $_productError', style: const TextStyle(color: Colors.red)),
+                    const SizedBox(height: 8),
+                    ElevatedButton(onPressed: () => _loadProducts(reset: true), child: const Text('আবার চেষ্টা করুন')),
+                  ],
+                ),
+              ),
+            if (shown.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: shown.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    childAspectRatio: .70,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                  ),
+                  itemBuilder: (context, i) {
+                    final p = shown[i];
+                    final discount = p.oldPrice > 0 ? ((p.oldPrice - p.price) / p.oldPrice * 100).round() : 0;
+                    return GestureDetector(
+                      onTap: () => openDetails(p),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(17),
+                          border: Border.all(color: gold.withOpacity(.35)),
+                          boxShadow: [BoxShadow(color: Colors.black.withOpacity(.10), blurRadius: 7, offset: const Offset(0, 3))],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ProductImage(url: p.image, fit: BoxFit.cover),
+                                  if (discount > 0)
+                                    Positioned(
+                                      left: 8,
+                                      top: 8,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(14)),
+                                        child: Text('-$discount%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+                                      ),
+                                    ),
+                                  Positioned(
+                                    right: 2,
+                                    top: 2,
+                                    child: IconButton(
+                                      onPressed: () => widget.onWishlist(p),
+                                      icon: Icon(widget.wishlist.contains(p.id) ? Icons.favorite : Icons.favorite_border, color: Colors.black, size: 25),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(9, 7, 9, 2),
+                              child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.w800)),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 9),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.star, color: Color(0xFFFFC400), size: 14),
+                                  Text(p.rating > 0 ? ' ${p.rating.toStringAsFixed(1)}  (Reviews)' : ' No reviews yet', style: const TextStyle(color: Colors.black87, fontSize: 10)),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(9, 4, 8, 8),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('৳${p.price.toStringAsFixed(0)}', style: const TextStyle(color: Colors.black, fontSize: 18, fontWeight: FontWeight.w900)),
+                                        if (p.oldPrice > p.price)
+                                          Text('৳${p.oldPrice.toStringAsFixed(0)}', style: const TextStyle(color: Colors.grey, fontSize: 11, decoration: TextDecoration.lineThrough)),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () => widget.onAdd(p, p.variations.first, 1),
+                                    style: IconButton.styleFrom(backgroundColor: const Color(0xFFFFD329), foregroundColor: Colors.black),
+                                    icon: const Icon(Icons.shopping_cart, size: 20),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              )
+            else if (!_isLoadingProducts && _productError == null)
+              const Padding(padding: EdgeInsets.all(24), child: Text('No products found', style: TextStyle(color: Colors.black))),
+            if (_isLoadingMore)
+              const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: gold))),
+            const ShopFooter(),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _quickCategory(IconData icon,String label,String filter) => GestureDetector(onTap:(){setState((){category=filter=='All'?'All':filter;subcategory='';});goTab(0);},child:SizedBox(width:68,child:Column(children:[Container(width:52,height:52,decoration:BoxDecoration(color:black,shape:BoxShape.circle,border:Border.all(color:gold,width:2),boxShadow:[BoxShadow(color:gold.withOpacity(.25),blurRadius:6)]),child:Icon(icon,color:gold,size:27)),const SizedBox(height:5),Text(label,style:const TextStyle(color:Colors.black,fontSize:10,fontWeight:FontWeight.w600),textAlign:TextAlign.center,maxLines:1)])));
