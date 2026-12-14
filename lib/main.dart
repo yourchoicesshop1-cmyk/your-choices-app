@@ -24,8 +24,8 @@ const Map<String, List<String>> shopCategories = {
 
 void main() => runApp(const YourChoicesApp());
 
-// Product catalogue is loaded from the public Your Choices Laravel API.
-// Authentication, OTP, payments and order submission remain demo-only in this file.
+// Product catalogue and email/password authentication use the Your Choices Laravel API.
+// Checkout/payment submission remains local demo functionality until its backend contract is verified.
 
 class Product {
   final int id;
@@ -175,6 +175,120 @@ class ProductApiService {
   }
 }
 
+
+class AuthApiService {
+  static const String baseUrl = 'https://yourchoices.shop/api/v1';
+  static const String _tokenKey = 'yc_api_token';
+
+  static Future<void> saveToken(String token) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_tokenKey, token);
+  }
+
+  static Future<String?> readToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_tokenKey);
+  }
+
+  static Future<void> clearToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tokenKey);
+  }
+
+  static Future<Map<String, dynamic>> _send(
+    String method,
+    String path, {
+    Map<String, dynamic>? data,
+    bool authenticated = false,
+  }) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    try {
+      final request = await client.openUrl(method, Uri.parse('$baseUrl$path'))
+          .timeout(const Duration(seconds: 25));
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      if (authenticated) {
+        final token = await readToken();
+        if (token == null || token.isEmpty) {
+          throw Exception('Please sign in again. Authentication token is missing.');
+        }
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      }
+      if (data != null) request.write(jsonEncode(data));
+      final response = await request.close().timeout(const Duration(seconds: 30));
+      final body = await response.transform(utf8.decoder).join();
+      dynamic decoded;
+      try { decoded = body.isEmpty ? <String, dynamic>{} : jsonDecode(body); }
+      catch (_) { decoded = <String, dynamic>{'message': body}; }
+      final result = decoded is Map
+          ? Map<String, dynamic>.from(decoded)
+          : <String, dynamic>{'data': decoded};
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final errors = result['errors'];
+        String message = (result['message'] ?? 'Request failed (${response.statusCode})').toString();
+        if (errors is Map && errors.isNotEmpty) {
+          final first = errors.values.first;
+          if (first is List && first.isNotEmpty) message = first.first.toString();
+        }
+        throw Exception(message);
+      }
+      return result;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static Map<String, dynamic> _userFrom(Map<String, dynamic> result) {
+    final raw = result['user'] ?? result['data'] ?? result;
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> login(String email, String password) async {
+    final result = await _send('POST', '/login', data: {
+      'email': email.trim().toLowerCase(),
+      'password': password,
+    });
+    final token = result['token']?.toString() ?? '';
+    if (token.isEmpty) throw Exception('Login response did not include an API token.');
+    await saveToken(token);
+    return _userFrom(result);
+  }
+
+  static Future<Map<String, dynamic>> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final result = await _send('POST', '/register', data: {
+      'name': name.trim(),
+      'email': email.trim().toLowerCase(),
+      'password': password,
+      'password_confirmation': password,
+    });
+    final token = result['token']?.toString() ?? '';
+    if (token.isEmpty) throw Exception('Registration response did not include an API token.');
+    await saveToken(token);
+    return _userFrom(result);
+  }
+
+  static Future<void> resendOtp() async {
+    await _send('POST', '/otp/resend', authenticated: true);
+  }
+
+  static Future<Map<String, dynamic>> verifyOtp(String otp) async {
+    return _send('POST', '/otp/verify', data: {'otp': otp.trim()}, authenticated: true);
+  }
+
+  static Future<Map<String, dynamic>> profile() async =>
+      _send('GET', '/profile', authenticated: true);
+
+  static Future<void> logout() async {
+    try { await _send('POST', '/logout', authenticated: true); }
+    finally { await clearToken(); }
+  }
+}
+
 class ProductImage extends StatelessWidget {
   final String url;
   final double? width;
@@ -213,26 +327,6 @@ class ShopOrder {
     required this.items});
 }
 
-class DemoAccount {
-  final String name,email,mobile;
-  String password;
-  bool verified;
-  DemoAccount(this.name,this.email,this.mobile,this.password,{this.verified=true});
-}
-class DemoAccounts {
-  static final Map<String,DemoAccount> accounts = {};
-  static String key(String e)=>e.trim().toLowerCase();
-  static DemoAccount? byMobile(String value) {
-    for(final account in accounts.values){if(account.mobile.trim()==value.trim())return account;}
-    return null;
-  }
-  static DemoAccount? login(String e,String p) {
-    final a=accounts[key(e)] ?? byMobile(e);
-    return a!=null && a.password==p && a.verified ? a : null;
-  }
-  static DemoAccount? find(String value) => accounts[key(value)] ?? byMobile(value);
-}
-
 class YourChoicesApp extends StatefulWidget {
   const YourChoicesApp({super.key});
   @override State<YourChoicesApp> createState()=>_YourChoicesAppState();
@@ -247,8 +341,19 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
   final List<ShopOrder> orders=[];
   final List<String> addresses=[];
   String defaultAddress='';
-  @override void initState() { super.initState(); _loadLanguage(); }
+  @override void initState() { super.initState(); _loadLanguage(); _restoreSession(); }
   Future<void> _loadLanguage() async { final prefs=await SharedPreferences.getInstance(); isBangla.value=prefs.getBool('yc_bangla') ?? true; if(mounted)setState((){}); }
+  Future<void> _restoreSession() async {
+    final token = await AuthApiService.readToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      final response = await AuthApiService.profile();
+      final raw = response['user'] ?? response['data'] ?? response;
+      final user = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      if (!mounted) return;
+      setState(() { loggedIn = true; customerName = (user['name'] ?? '').toString(); customerEmail = (user['email'] ?? '').toString(); phone = (user['mobile'] ?? user['phone'] ?? '').toString(); });
+    } catch (_) { await AuthApiService.clearToken(); }
+  }
   Future<void> _setLanguage(bool bn) async { isBangla.value=bn; final prefs=await SharedPreferences.getInstance(); await prefs.setBool('yc_bangla',bn); if(mounted)setState((){}); }
   int get cartCount=>cart.fold(0,(s,e)=>s+e.quantity);
 
@@ -265,7 +370,10 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
   void signIn(String n,String e,String m)=>setState(() {
     loggedIn=true; customerName=n; customerEmail=e; phone=m;
   });
-  void signOut()=>setState(() {loggedIn=false;customerName='';customerEmail='';phone='';});
+  void signOut() {
+    AuthApiService.logout().catchError((_) {});
+    if (mounted) setState(() { loggedIn=false; customerName=''; customerEmail=''; phone=''; });
+  }
 
   Future<bool> requestLogin() async {
     if(loggedIn)return true;
@@ -571,7 +679,7 @@ class WishlistPage extends StatelessWidget {
 class ProfilePage extends StatelessWidget {
   final bool loggedIn;final String name,email,phone;final List<ShopOrder>orders;final Future<bool>Function()onLogin;final VoidCallback onLogout;final Future<void> Function(bool)onSetLanguage;
   const ProfilePage({super.key,required this.loggedIn,required this.name,required this.email,required this.phone,required this.orders,required this.onLogin,required this.onLogout,required this.onSetLanguage});
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(tr('প্রোফাইল','Profile'))),body:ListView(padding:const EdgeInsets.all(16),children:[const Icon(Icons.account_circle,color:gold,size:75),Center(child:Text(loggedIn?name:tr('অতিথি','Welcome Guest'),style:const TextStyle(color:gold,fontSize:22))),if(loggedIn)...[ListTile(leading:const Icon(Icons.email_outlined,color:gold),title:Text(email),subtitle:Text(phone)),ListTile(leading:const Icon(Icons.receipt_long,color:gold),title:Text(tr('আমার অর্ডার','My Orders')),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrdersPage(orders:orders)))),goldButton(tr('লগআউট','Logout'),onLogout)]else goldButton(tr('লগইন / রেজিস্ট্রেশন','Login / Register'),()=>onLogin()),ListTile(leading:const Icon(Icons.language,color:gold),title:Text(tr('ভাষা পরিবর্তন','Change Language')),subtitle:const Text('বাংলা / English'),onTap:()=>showDialog(context:context,builder:(ctx)=>AlertDialog(backgroundColor:panel,title:Text(tr('ভাষা নির্বাচন','Choose Language')),content:Column(mainAxisSize:MainAxisSize.min,children:[ListTile(title:const Text('বাংলা'),onTap:(){onSetLanguage(true);Navigator.pop(ctx);Navigator.pop(context);}),ListTile(title:const Text('English'),onTap:(){onSetLanguage(false);Navigator.pop(ctx);Navigator.pop(context);})])))),ListTile(leading:const Icon(Icons.support_agent,color:gold),title:Text(tr('কাস্টমার সাপোর্ট','Customer Support')),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SupportPage()))),const ShopFooter()]));
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(tr('প্রোফাইল','Profile'))),body:ListView(padding:const EdgeInsets.all(16),children:[const Icon(Icons.account_circle,color:gold,size:75),Center(child:Text(loggedIn?name:tr('অতিথি','Welcome Guest'),style:const TextStyle(color:gold,fontSize:22))),if(loggedIn)...[ListTile(leading:const Icon(Icons.email_outlined,color:gold),title:Text(email),subtitle:Text(phone)),ListTile(leading:const Icon(Icons.receipt_long,color:gold),title:Text(tr('আমার অর্ডার','My Orders')),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OrdersPage(orders:orders)))),goldButton(tr('লগআউট','Logout'),(){onLogout();Navigator.pop(context);})]else goldButton(tr('লগইন / রেজিস্ট্রেশন','Login / Register'),()=>onLogin()),ListTile(leading:const Icon(Icons.language,color:gold),title:Text(tr('ভাষা পরিবর্তন','Change Language')),subtitle:const Text('বাংলা / English'),onTap:()=>showDialog(context:context,builder:(ctx)=>AlertDialog(backgroundColor:panel,title:Text(tr('ভাষা নির্বাচন','Choose Language')),content:Column(mainAxisSize:MainAxisSize.min,children:[ListTile(title:const Text('বাংলা'),onTap:(){onSetLanguage(true);Navigator.pop(ctx);Navigator.pop(context);}),ListTile(title:const Text('English'),onTap:(){onSetLanguage(false);Navigator.pop(ctx);Navigator.pop(context);})])))),ListTile(leading:const Icon(Icons.support_agent,color:gold),title:Text(tr('কাস্টমার সাপোর্ট','Customer Support')),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SupportPage()))),const ShopFooter()]));
 }
 
 class ShopFooter extends StatelessWidget {
@@ -657,53 +765,90 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 }
 
 class AuthPage extends StatefulWidget {
-  final Function(String,String,String)onSuccess;
+  final Function(String,String,String) onSuccess;
   const AuthPage({super.key,required this.onSuccess});
-  @override State<AuthPage>createState()=>_AuthPageState();
+  @override State<AuthPage> createState()=>_AuthPageState();
 }
+
 class _AuthPageState extends State<AuthPage> {
-  final identifier=TextEditingController(),password=TextEditingController();
-  final name=TextEditingController(),email=TextEditingController(),mobile=TextEditingController(),confirm=TextEditingController(),otp=TextEditingController(),newPassword=TextEditingController();
-  String mode='options'; bool obscure=true,obscureConfirm=true;
-  void message(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
-  Widget field(TextEditingController c,String label,IconData icon,{bool secret=false,Widget? suffix})=>appInput(c,label,icon,obscure:secret,suffix:suffix);
-  void login(){
-    final value=identifier.text.trim(),pass=password.text;
-    if(value.isEmpty||pass.isEmpty){message('মোবাইল/ইমেইল ও পাসওয়ার্ড লিখুন।');return;}
-    final a=DemoAccounts.login(value,pass);
-    if(a==null){message('অ্যাকাউন্ট পাওয়া যায়নি অথবা পাসওয়ার্ড ভুল।');return;}
-    widget.onSuccess(a.name,a.email,a.mobile);Navigator.pop(context,true);
+  final identifier=TextEditingController(), password=TextEditingController();
+  final name=TextEditingController(), email=TextEditingController(), otp=TextEditingController();
+  String mode='options';
+  bool obscure=true, busy=false;
+  Map<String,dynamic> pendingUser={};
+
+  void message(String value) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));
   }
-  void startRegistration(){
-    final n=name.text.trim(),e=email.text.trim().toLowerCase(),m=mobile.text.trim();
-    if(n.isEmpty||e.isEmpty||m.isEmpty||password.text.isEmpty||confirm.text.isEmpty){message('সব ঘর পূরণ করুন।');return;}
-    if(!e.contains('@')||!e.contains('.')){message('সঠিক ইমেইল লিখুন।');return;}
-    if(m.length<7){message('সঠিক মোবাইল নম্বর লিখুন।');return;}
-    if(password.text.length<6){message('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');return;}
-    if(password.text!=confirm.text){message('দুটি পাসওয়ার্ড মিলছে না।');return;}
-    if(DemoAccounts.accounts.containsKey(e)){message('এই ইমেইল দিয়ে আগে অ্যাকাউন্ট খোলা হয়েছে।');return;}
-    if(DemoAccounts.accounts.values.any((x)=>x.mobile==m)){message('এই মোবাইল নম্বর আগে ব্যবহার হয়েছে।');return;}
-    otp.clear();setState(()=>mode='registerOtp');message('Demo OTP: 123456');
+  Widget field(TextEditingController c,String label,IconData icon,{bool secret=false,Widget? suffix}) =>
+      appInput(c,label,icon,obscure:secret,suffix:suffix);
+
+  Future<void> login() async {
+    final e=identifier.text.trim(), pass=password.text;
+    if(e.isEmpty || pass.isEmpty) { message('ইমেইল ও পাসওয়ার্ড লিখুন।'); return; }
+    setState(()=>busy=true);
+    try {
+      final user=await AuthApiService.login(e,pass);
+      widget.onSuccess((user['name'] ?? '').toString(), (user['email'] ?? e).toString(), (user['mobile'] ?? user['phone'] ?? '').toString());
+      if(mounted) Navigator.pop(context,true);
+    } catch(error) { message(error.toString().replaceFirst('Exception: ','')); }
+    finally { if(mounted) setState(()=>busy=false); }
   }
-  void verifyRegistration(){
-    if(otp.text.trim()!='123456'){message('ভুল OTP। Demo OTP হলো 123456।');return;}
-    final a=DemoAccount(name.text.trim(),email.text.trim().toLowerCase(),mobile.text.trim(),password.text);
-    DemoAccounts.accounts[a.email]=a;widget.onSuccess(a.name,a.email,a.mobile);Navigator.pop(context,true);
+
+  Future<void> startRegistration() async {
+    final n=name.text.trim(), e=email.text.trim().toLowerCase(), pass=password.text, confirm=confirmController.text;
+    if(n.isEmpty || e.isEmpty || pass.isEmpty || confirm.isEmpty) { message('সব ঘর পূরণ করুন।'); return; }
+    if(!e.contains('@') || !e.contains('.')) { message('সঠিক ইমেইল লিখুন।'); return; }
+    if(pass.length<8) { message('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।'); return; }
+    if(pass!=confirm) { message('দুটি পাসওয়ার্ড মিলছে না।'); return; }
+    setState(()=>busy=true);
+    try {
+      pendingUser=await AuthApiService.register(name:n,email:e,password:pass);
+      // Registration returns a Sanctum token. Resend OTP then creates the UserOtp
+      // record and emails the six-digit code using the authenticated endpoint.
+      otp.clear();
+      if(mounted) setState(()=>mode='registerOtp');
+      try {
+        await AuthApiService.resendOtp();
+        message('আপনার ইমেইলে OTP পাঠানো হয়েছে।');
+      } catch(error) {
+        message('অ্যাকাউন্ট তৈরি হয়েছে, কিন্তু OTP পাঠানো যায়নি: ${error.toString().replaceFirst('Exception: ','')}');
+      }
+    } catch(error) { message(error.toString().replaceFirst('Exception: ','')); }
+    finally { if(mounted) setState(()=>busy=false); }
   }
-  void sendResetOtp(){
-    final a=DemoAccounts.find(identifier.text.trim());
-    if(a==null){message('এই মোবাইল/ইমেইলে কোনো Demo account পাওয়া যায়নি।');return;}
-    otp.clear();setState(()=>mode='resetOtp');message('Demo OTP: 123456');
+
+  final confirmController=TextEditingController();
+
+  Future<void> verifyRegistration() async {
+    if(otp.text.trim().length!=6) { message('৬ সংখ্যার OTP লিখুন।'); return; }
+    setState(()=>busy=true);
+    try {
+      await AuthApiService.verifyOtp(otp.text);
+      final userName=(pendingUser['name'] ?? name.text.trim()).toString();
+      final userEmail=(pendingUser['email'] ?? email.text.trim()).toString();
+      final userPhone=(pendingUser['mobile'] ?? pendingUser['phone'] ?? '').toString();
+      widget.onSuccess(userName,userEmail,userPhone);
+      if(mounted) Navigator.pop(context,true);
+    } catch(error) { message(error.toString().replaceFirst('Exception: ','')); }
+    finally { if(mounted) setState(()=>busy=false); }
   }
-  void resetPassword(){
-    if(otp.text.trim()!='123456'){message('ভুল OTP। Demo OTP হলো 123456।');return;}
-    if(newPassword.text.length<6){message('নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');return;}
-    final a=DemoAccounts.find(identifier.text.trim());if(a==null)return;
-    a.password=newPassword.text;message('Password updated. Please sign in.');setState(()=>mode='login');
+
+  Future<void> resendCode() async {
+    setState(()=>busy=true);
+    try { await AuthApiService.resendOtp(); message('নতুন OTP আপনার ইমেইলে পাঠানো হয়েছে।'); }
+    catch(error) { message(error.toString().replaceFirst('Exception: ','')); }
+    finally { if(mounted) setState(()=>busy=false); }
   }
-  @override void dispose(){identifier.dispose();password.dispose();name.dispose();email.dispose();mobile.dispose();confirm.dispose();otp.dispose();newPassword.dispose();super.dispose();}
-  @override Widget build(BuildContext context){
-    final title=mode=='register'?'Create Your Account':mode=='registerOtp'||mode=='resetOtp'?'OTP Verification':mode=='forgot'?'Forgot Password':mode=='login'?'Login to Your Account':'Welcome to Your Choices';
+
+  @override void dispose() {
+    identifier.dispose(); password.dispose(); name.dispose(); email.dispose(); otp.dispose(); confirmController.dispose();
+    super.dispose();
+  }
+
+  @override Widget build(BuildContext context) {
+    final title=mode=='register'?'Create Your Account':mode=='registerOtp'?'OTP Verification':mode=='login'?'Login to Your Account':'Welcome to Your Choices';
     return Scaffold(backgroundColor:black,body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:AnimatedSwitcher(duration:const Duration(milliseconds:280),child:Container(key:ValueKey(mode),width:520,padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.55))),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       const Icon(Icons.workspace_premium,color:gold,size:58),const SizedBox(height:10),
       const Text('YOUR CHOICES',textAlign:TextAlign.center,style:TextStyle(color:gold,fontSize:23,letterSpacing:2,fontWeight:FontWeight.bold)),
@@ -712,30 +857,27 @@ class _AuthPageState extends State<AuthPage> {
       if(mode=='options')...[
         const Text('Sign in to your account or create a new account.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70)),const SizedBox(height:20),
         goldButton('SIGN IN / LOGIN',()=>setState(()=>mode='login')),const SizedBox(height:10),
-        OutlinedButton(onPressed:()=>setState(()=>mode='register'),style:OutlinedButton.styleFrom(foregroundColor:lightGold,side:const BorderSide(color:gold),padding:const EdgeInsets.symmetric(vertical:15)),child:const Text('CREATE ACCOUNT / SIGN UP')),
-      ]else if(mode=='login')...[
-        field(identifier,'Mobile Number or Email',Icons.person_outline),
+        OutlinedButton(onPressed:busy?null:()=>setState(()=>mode='register'),style:OutlinedButton.styleFrom(foregroundColor:lightGold,side:const BorderSide(color:gold),padding:const EdgeInsets.symmetric(vertical:15)),child:const Text('CREATE ACCOUNT / SIGN UP')),
+      ] else if(mode=='login')...[
+        field(identifier,'Email Address',Icons.email_outlined),
         field(password,'Password',Icons.lock_outline,secret:obscure,suffix:IconButton(onPressed:()=>setState(()=>obscure=!obscure),icon:Icon(obscure?Icons.visibility:Icons.visibility_off,color:gold))),
-        Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>setState(()=>mode='forgot'),child:const Text('Forgot Password?',style:TextStyle(color:lightGold)))),
-        goldButton('SIGN IN',login),const SizedBox(height:8),
-        TextButton(onPressed:()=>setState(()=>mode='register'),child:const Text('CREATE A NEW ACCOUNT',style:TextStyle(color:lightGold,fontWeight:FontWeight.bold))),
-      ]else if(mode=='register')...[
-        field(name,'Full Name',Icons.person_outline),field(mobile,'Mobile Number',Icons.phone_outlined),field(email,'Email Address',Icons.email_outlined),
-        field(password,'Password',Icons.lock_outline,secret:obscure),field(confirm,'Confirm Password',Icons.lock_reset,secret:obscureConfirm),
-        const SizedBox(height:8),goldButton('CONTINUE TO OTP',startRegistration),
-        TextButton(onPressed:()=>setState(()=>mode='login'),child:const Text('ALREADY HAVE AN ACCOUNT? SIGN IN',style:TextStyle(color:lightGold))),
-      ]else if(mode=='registerOtp')...[
-        const Text('Demo verification code: 123456',textAlign:TextAlign.center,style:TextStyle(color:lightGold)),field(otp,'6 Digit OTP Code',Icons.verified_user),
-        goldButton('VERIFY OTP & CREATE ACCOUNT',verifyRegistration),TextButton(onPressed:()=>setState(()=>mode='register'),child:const Text('GO BACK',style:TextStyle(color:lightGold))),
-      ]else if(mode=='forgot')...[
-        const Text('Enter your registered mobile number or email.',style:TextStyle(color:Colors.white70)),field(identifier,'Mobile Number or Email',Icons.person_outline),
-        goldButton('SEND OTP',sendResetOtp),TextButton(onPressed:()=>setState(()=>mode='login'),child:const Text('BACK TO SIGN IN',style:TextStyle(color:lightGold))),
-      ]else if(mode=='resetOtp')...[
-        const Text('Demo verification code: 123456',textAlign:TextAlign.center,style:TextStyle(color:lightGold)),field(otp,'OTP Code',Icons.verified_user),field(newPassword,'New Password',Icons.lock_reset,secret:true),
-        goldButton('VERIFY & RESET PASSWORD',resetPassword),TextButton(onPressed:()=>setState(()=>mode='forgot'),child:const Text('GO BACK',style:TextStyle(color:lightGold))),
+        Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>message('Password reset API আছে, তবে এর request format এখনো যাচাই করা হয়নি। ওয়েবসাইট থেকে Forgot Password ব্যবহার করুন।'),child:const Text('Forgot Password?',style:TextStyle(color:lightGold)))),
+        goldButton(busy?'PLEASE WAIT...':'SIGN IN',busy?null:login),const SizedBox(height:8),
+        TextButton(onPressed:busy?null:()=>setState(()=>mode='register'),child:const Text('CREATE A NEW ACCOUNT',style:TextStyle(color:lightGold,fontWeight:FontWeight.bold))),
+      ] else if(mode=='register')...[
+        field(name,'Full Name',Icons.person_outline),field(email,'Email Address',Icons.email_outlined),
+        field(password,'Password',Icons.lock_outline,secret:obscure),field(confirmController,'Confirm Password',Icons.lock_reset,secret:true),
+        const SizedBox(height:8),goldButton(busy?'PLEASE WAIT...':'CREATE ACCOUNT',busy?null:startRegistration),
+        TextButton(onPressed:busy?null:()=>setState(()=>mode='login'),child:const Text('ALREADY HAVE AN ACCOUNT? SIGN IN',style:TextStyle(color:lightGold))),
+      ] else if(mode=='registerOtp')...[
+        const Text('Enter the six-digit code sent to your email address.',textAlign:TextAlign.center,style:TextStyle(color:lightGold)),
+        field(otp,'6 Digit Email OTP Code',Icons.verified_user),
+        goldButton(busy?'PLEASE WAIT...':'VERIFY EMAIL',busy?null:verifyRegistration),
+        TextButton(onPressed:busy?null:resendCode,child:const Text('RESEND OTP',style:TextStyle(color:lightGold))),
       ],
-      const SizedBox(height:12),const Text('Demo only: OTP code is 123456. Real SMS/email verification requires Laravel API integration.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
-      if(mode!='options')TextButton(onPressed:()=>setState(()=>mode='options'),child:const Text('BACK',style:TextStyle(color:lightGold))),
+      const SizedBox(height:12),
+      const Text('Secure connection to yourchoices.shop',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
+      if(mode!='options' && mode!='registerOtp')TextButton(onPressed:busy?null:()=>setState(()=>mode='options'),child:const Text('BACK',style:TextStyle(color:lightGold))),
     ])))))));
   }
 }
