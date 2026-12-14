@@ -1195,8 +1195,66 @@ class _CheckoutPageState extends State<CheckoutPage> {
 }
 
 class OrdersPage extends StatelessWidget {
-  final List<ShopOrder>orders;final bool showAppBar;const OrdersPage({super.key,required this.orders,this.showAppBar=true});
-  @override Widget build(BuildContext context)=>Scaffold(appBar:showAppBar?AppBar(title:const Text('My Orders')):null,body:orders.isEmpty?const EmptyPage(icon:Icons.receipt_long,title:'No orders yet',subtitle:'Your orders will appear here.'):ListView.builder(padding:const EdgeInsets.all(14),itemCount:orders.length,itemBuilder:(_,i){final o=orders[i];return Card(color:panel,child:ExpansionTile(iconColor:gold,collapsedIconColor:gold,title:Text(o.id,style:const TextStyle(color:gold)),subtitle:Text('${o.date} • ${o.status} • ৳${o.total.toStringAsFixed(0)}'),children:[...o.items.map((e)=>ListTile(title:Text(e))),ListTile(leading:const Icon(Icons.location_on,color:gold),title:Text(o.address)),ListTile(leading:const Icon(Icons.payment,color:gold),title:Text(o.payment)),ListTile(leading:const Icon(Icons.local_shipping,color:gold),title:Text(o.delivery)),if(o.note.isNotEmpty)ListTile(leading:const Icon(Icons.note_alt_outlined,color:gold),title:Text(o.note)),const ListTile(title:Text('Tracking status: Pending'))]));}));
+  final List<ShopOrder> orders;
+  final bool showAppBar;
+
+  const OrdersPage({
+    super.key,
+    required this.orders,
+    this.showAppBar = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: showAppBar ? AppBar(title: const Text('My Orders')) : null,
+      body: orders.isEmpty
+          ? const EmptyPage(
+              icon: Icons.receipt_long,
+              title: 'No orders yet',
+              subtitle: 'Your orders will appear here.',
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(14),
+              itemCount: orders.length,
+              itemBuilder: (context, index) {
+                final order = orders[index];
+                return Card(
+                  color: panel,
+                  child: ExpansionTile(
+                    iconColor: gold,
+                    collapsedIconColor: gold,
+                    title: Text(order.id, style: const TextStyle(color: gold)),
+                    subtitle: Text(
+                      '${order.date} • ${order.status} • ৳${order.total.toStringAsFixed(0)}',
+                    ),
+                    children: [
+                      ...order.items.map((item) => ListTile(title: Text(item))),
+                      ListTile(
+                        leading: const Icon(Icons.location_on, color: gold),
+                        title: Text(order.address),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.payment, color: gold),
+                        title: Text(order.payment),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.local_shipping, color: gold),
+                        title: Text(order.delivery),
+                      ),
+                      if (order.note.isNotEmpty)
+                        ListTile(
+                          leading: const Icon(Icons.note_alt_outlined, color: gold),
+                          title: Text(order.note),
+                        ),
+                      const ListTile(title: Text('Tracking status: Pending')),
+                    ],
+                  ),
+                );
+              },
+            ),
+    );
+  }
 }
 
 class CartTile extends StatelessWidget {
