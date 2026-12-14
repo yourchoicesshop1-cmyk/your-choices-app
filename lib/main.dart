@@ -13,13 +13,50 @@ const cream = Color(0xFFFFF8E7);
 final ValueNotifier<bool> isBangla = ValueNotifier<bool>(true);
 String tr(String bn, String en) => isBangla.value ? bn : en;
 
-const Map<String, List<String>> shopCategories = {
-  'Fashion': ["Men's Fashion", "Women's Fashion", 'Shoes', 'Bags'],
-  'Electronics': ['Smart Watch', 'Earbuds', 'Chargers', 'Gadgets'],
-  'Mobile Accessories': ['Phone Covers', 'Power Banks', 'Cables'],
-  'Beauty & Cosmetics': ['Skincare', 'Makeup', 'Hair Care'],
-  'Automobile & Motorcycle': ['Bike Accessories', 'Car Accessories'],
-  'Pet Products': ['Pet Toys', 'Collars', 'Feeding Accessories'],
+// App-side category hierarchy: Parent > Subcategory > Sub-subcategory.
+// Website category names will be mapped into this structure in the API sync phase.
+const Map<String, Map<String, List<String>>> shopCategoryTree = {
+  'Fashion': {
+    "Men's Fashion": ['Men Clothing', 'Men Shoes', 'Men Bags', 'Men Accessories'],
+    "Women's Fashion": ['Women Clothing', 'Women Shoes', 'Women Bags', 'Women Accessories'],
+    "Kids Fashion": ['Kids Clothing', 'Kids Shoes', 'Kids Accessories'],
+  },
+  'Electronics': {
+    'Mobile Phones & Tablets': ['Smartphones', 'Tablets', 'Phone Gadgets'],
+    'Computers & Accessories': ['Laptops', 'Keyboards & Mouse', 'Computer Accessories'],
+    'Audio Devices': ['Earbuds', 'Headphones', 'Speakers'],
+    'Smart Gadgets': ['Smart Watches', 'Fitness Bands', 'Other Gadgets'],
+  },
+  'Mobile Accessories': {
+    'Phone Protection': ['Phone Covers', 'Screen Protectors'],
+    'Charging': ['Chargers', 'Cables', 'Power Banks'],
+    'Mobile Gadgets': ['Phone Holders', 'Other Mobile Accessories'],
+  },
+  'Beauty & Cosmetics': {
+    'Skincare': ['Face Care', 'Body Care', 'Sunscreen'],
+    'Makeup': ['Face Makeup', 'Eye Makeup', 'Lip Makeup'],
+    'Hair Care': ['Hair Tools', 'Hair Products'],
+  },
+  'Automobile & Motorcycle': {
+    'Car Accessories': ['Car Interior', 'Car Exterior', 'Car Electronics'],
+    'Motorcycle Accessories': ['Bike Parts', 'Riding Gear', 'Bike Gadgets'],
+  },
+  'Watches': {
+    "Men's Watches": ['Analog Watches', 'Digital Watches', 'Luxury Watches'],
+    "Women's Watches": ['Analog Watches', 'Digital Watches', 'Fashion Watches'],
+    'Watch Accessories': ['Watch Straps', 'Watch Tools'],
+  },
+  'Pet Products': {
+    'Dogs': ['Dog Toys', 'Dog Clothing', 'Dog Feeding'],
+    'Cats': ['Cat Toys', 'Cat Feeding', 'Cat Accessories'],
+    'Pet Accessories': ['Collars & Leashes', 'Grooming', 'Pet Travel'],
+  },
+  'Home & Living': {
+    'Home Decor': ['Wall Decor', 'Lighting', 'Decor Accessories'],
+    'Kitchen & Dining': ['Kitchen Tools', 'Cookware', 'Dining Accessories'],
+    'Furniture & Storage': ['Furniture', 'Storage & Organization'],
+    'Home Improvement': ['Cleaning', 'Bathroom Accessories'],
+  },
 };
 
 void main() => runApp(const YourChoicesApp());
@@ -33,6 +70,7 @@ class Product {
   final double price, oldPrice, rating;
   final int stock;
   final String subcategory;
+  final String subsubcategory;
   final String source;
   final List<String> variations;
 
@@ -48,6 +86,7 @@ class Product {
     this.rating = 0,
     this.stock = 0,
     this.subcategory = '',
+    this.subsubcategory = '',
     this.source = 'own',
   });
 
@@ -75,6 +114,8 @@ class Product {
 
     final subValue = json['subCategory'] ?? json['subcategory'] ?? json['sub_category'];
     final subcategory = _nameOf(subValue);
+    final subSubValue = json['subSubCategory'] ?? json['sub_subcategory'] ?? json['subsubcategory'];
+    final subsubcategory = _nameOf(subSubValue);
 
     String image = (json['picture_url'] ?? json['picture'] ?? json['image'] ?? json['thumbnail'] ?? '').toString();
     if (image.isEmpty && json['galleries'] is List && (json['galleries'] as List).isNotEmpty) {
@@ -127,6 +168,7 @@ class Product {
       stock: int.tryParse((json['stock_quantity'] ?? json['current_stock'] ?? json['stock'] ?? 0).toString()) ?? 0,
       rating: _number(json['average_rating'] ?? json['rating']),
       subcategory: subcategory,
+      subsubcategory: subsubcategory,
       source: (json['source'] ?? json['product_source'] ?? 'own').toString().toLowerCase(),
     );
   }
@@ -625,7 +667,7 @@ class _StorePageState extends State<StorePage> {
   }
 
   int tab=0;
-  String category='All', search='', subcategory='';
+  String category='All', search='', subcategory='', subsubcategory='';
   double maxPrice=5000;
 
   void goTab(int value) => setState(()=>tab=value);
@@ -733,6 +775,7 @@ class _StorePageState extends State<StorePage> {
   Widget homePage() {
     final shown=_products.where((p)=>(category=='All'||p.category==category)&&
       (subcategory.isEmpty || p.subcategory==subcategory)&&
+      (subsubcategory.isEmpty || p.subsubcategory==subsubcategory)&&
       (search.isEmpty || p.name.toLowerCase().contains(search.toLowerCase()) || p.category.toLowerCase().contains(search.toLowerCase()) || p.subcategory.toLowerCase().contains(search.toLowerCase()) || p.variations.any((v)=>v.toLowerCase().contains(search.toLowerCase()))) && p.price<=maxPrice).toList();
     final topProducts = shown;
     return Container(color:Colors.white, child:RefreshIndicator(onRefresh:()=>_loadProducts(reset:true), child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.only(bottom:18), children:[
@@ -775,14 +818,42 @@ class _StorePageState extends State<StorePage> {
     ]))); 
   }
 
-  Widget _quickCategory(IconData icon,String label,String filter) => GestureDetector(onTap:(){setState((){category=filter=='All'?'All':filter;subcategory='';});goTab(0);},child:SizedBox(width:68,child:Column(children:[Container(width:52,height:52,decoration:BoxDecoration(color:black,shape:BoxShape.circle,border:Border.all(color:gold,width:2),boxShadow:[BoxShadow(color:gold.withOpacity(.25),blurRadius:6)]),child:Icon(icon,color:gold,size:27)),const SizedBox(height:5),Text(label,style:const TextStyle(color:Colors.black,fontSize:10,fontWeight:FontWeight.w600),textAlign:TextAlign.center,maxLines:1)])));
+  Widget _quickCategory(IconData icon,String label,String filter) => GestureDetector(onTap:(){setState((){category=filter=='All'?'All':filter;subcategory='';subsubcategory='';});goTab(0);},child:SizedBox(width:68,child:Column(children:[Container(width:52,height:52,decoration:BoxDecoration(color:black,shape:BoxShape.circle,border:Border.all(color:gold,width:2),boxShadow:[BoxShadow(color:gold.withOpacity(.25),blurRadius:6)]),child:Icon(icon,color:gold,size:27)),const SizedBox(height:5),Text(label,style:const TextStyle(color:Colors.black,fontSize:10,fontWeight:FontWeight.w600),textAlign:TextAlign.center,maxLines:1)])));
 
-  List<String> _subcategoriesFor(String main)=>shopCategories[main]??const [];
-  IconData _categoryIcon(String c){switch(c){case 'Fashion':return Icons.checkroom;case 'Electronics':return Icons.devices;case 'Mobile Accessories':return Icons.phone_android;case 'Beauty & Cosmetics':return Icons.face_retouching_natural;case 'Automobile & Motorcycle':return Icons.two_wheeler;default:return Icons.pets;}}
-  String _categoryLabel(String c){const bn={'Fashion':'ফ্যাশন','Electronics':'ইলেকট্রনিক্স','Mobile Accessories':'মোবাইল এক্সেসরিজ','Beauty & Cosmetics':'বিউটি ও কসমেটিকস','Automobile & Motorcycle':'অটোমোবাইল ও মোটরসাইকেল','Pet Products':'পেট প্রোডাক্টস'};return isBangla.value?(bn[c]??c):c;}
-  String _subLabel(String s){const bn={'Men\'s Fashion':'পুরুষদের ফ্যাশন','Women\'s Fashion':'নারীদের ফ্যাশন','Shoes':'জুতা','Bags':'ব্যাগ','Smart Watch':'স্মার্ট ওয়াচ','Earbuds':'ইয়ারবাডস','Chargers':'চার্জার','Gadgets':'গ্যাজেট','Phone Covers':'ফোন কভার','Power Banks':'পাওয়ার ব্যাংক','Cables':'কেবল','Skincare':'ত্বকের যত্ন','Makeup':'মেকআপ','Hair Care':'চুলের যত্ন','Bike Accessories':'বাইকের এক্সেসরিজ','Car Accessories':'গাড়ির এক্সেসরিজ','Pet Toys':'পোষা প্রাণীর খেলনা','Collars':'কলার','Feeding Accessories':'খাবারের সরঞ্জাম'};return isBangla.value?(bn[s]??s):s;}
+  IconData _categoryIcon(String c){switch(c){case 'Fashion':return Icons.checkroom;case 'Electronics':return Icons.devices;case 'Mobile Accessories':return Icons.phone_android;case 'Beauty & Cosmetics':return Icons.face_retouching_natural;case 'Automobile & Motorcycle':return Icons.two_wheeler;case 'Watches':return Icons.watch;case 'Home & Living':return Icons.chair_alt;default:return Icons.pets;}}
+  String _categoryLabel(String c){const bn={'Fashion':'ফ্যাশন','Electronics':'ইলেকট্রনিক্স','Mobile Accessories':'মোবাইল এক্সেসরিজ','Beauty & Cosmetics':'বিউটি ও কসমেটিকস','Automobile & Motorcycle':'অটোমোবাইল ও মোটরসাইকেল','Pet Products':'পেট প্রোডাক্টস','Watches':'ঘড়ি','Home & Living':'হোম ও লিভিং'};return isBangla.value?(bn[c]??c):c;}
+  String _subLabel(String s){const bn={\"Men's Fashion\":'পুরুষদের ফ্যাশন',\"Women's Fashion\":'নারীদের ফ্যাশন','Kids Fashion':'শিশুদের ফ্যাশন','Men Clothing':'পুরুষদের পোশাক','Women Clothing':'নারীদের পোশাক','Men Shoes':'পুরুষদের জুতা','Women Shoes':'নারীদের জুতা','Men Bags':'পুরুষদের ব্যাগ','Women Bags':'নারীদের ব্যাগ','Men Accessories':'পুরুষদের এক্সেসরিজ','Women Accessories':'নারীদের এক্সেসরিজ','Mobile Phones & Tablets':'মোবাইল ও ট্যাবলেট','Computers & Accessories':'কম্পিউটার ও এক্সেসরিজ','Audio Devices':'অডিও ডিভাইস','Smart Gadgets':'স্মার্ট গ্যাজেট','Phone Protection':'ফোন প্রোটেকশন','Charging':'চার্জিং','Mobile Gadgets':'মোবাইল গ্যাজেট','Skincare':'স্কিনকেয়ার','Makeup':'মেকআপ','Hair Care':'হেয়ার কেয়ার','Car Accessories':'গাড়ির এক্সেসরিজ','Motorcycle Accessories':'মোটরসাইকেল এক্সেসরিজ','Home Decor':'হোম ডেকর','Kitchen & Dining':'কিচেন ও ডাইনিং','Furniture & Storage':'ফার্নিচার ও স্টোরেজ'};return isBangla.value?(bn[s]??s):s;}
 
-  Widget categoriesPage()=>ListView(padding:const EdgeInsets.all(14),children:[SectionTitle(tr('সকল ক্যাটাগরি','All Categories')),const SizedBox(height:10),...shopCategories.entries.map((entry)=>Card(color:panel,child:ExpansionTile(iconColor:gold,collapsedIconColor:gold,leading:Icon(_categoryIcon(entry.key),color:gold),title:Text(_categoryLabel(entry.key),style:const TextStyle(fontWeight:FontWeight.bold)),children:entry.value.map((sub)=>ListTile(dense:true,title:Text('•  ${_subLabel(sub)}'),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:14),onTap:(){setState((){category=entry.key;subcategory=sub;});goTab(0);})).toList()))),const SizedBox(height:20),const ShopFooter()]);
+  void _selectCategory(String parent, String child, [String leaf='']) {
+    setState(() { category=parent; subcategory=child; subsubcategory=leaf; });
+    goTab(0);
+  }
+
+  Widget categoriesPage()=>ListView(padding:const EdgeInsets.all(14),children:[
+    SectionTitle(tr('সকল ক্যাটাগরি','All Categories')),
+    const SizedBox(height:6),
+    Text(tr('মূল ক্যাটাগরি থেকে সাব-ক্যাটাগরি ও সাব-সাব-ক্যাটাগরি বেছে নিন।','Browse parent categories, subcategories and sub-subcategories.'),style:const TextStyle(color:Colors.black54,fontSize:12)),
+    const SizedBox(height:10),
+    ...shopCategoryTree.entries.map((entry)=>Card(color:panel,child:ExpansionTile(
+      iconColor:gold,collapsedIconColor:gold,
+      leading:Icon(_categoryIcon(entry.key),color:gold),
+      title:Text(_categoryLabel(entry.key),style:const TextStyle(fontWeight:FontWeight.bold)),
+      children:[
+        ListTile(dense:true,contentPadding:const EdgeInsets.only(left:24,right:16),title:Text(tr('সব ${_categoryLabel(entry.key)} পণ্য','All ${entry.key} products'),style:const TextStyle(color:lightGold)),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:13),onTap:(){setState(()=>category=entry.key);setState(()=>subcategory='');setState(()=>subsubcategory='');goTab(0);}),
+        ...entry.value.entries.map((subEntry)=>ExpansionTile(
+        tilePadding:const EdgeInsets.only(left:18,right:14),
+        iconColor:lightGold,collapsedIconColor:lightGold,
+        title:Text(_subLabel(subEntry.key),style:const TextStyle(color:cream,fontWeight:FontWeight.w600)),
+        onExpansionChanged:(expanded){},
+        children:[
+          ListTile(dense:true,contentPadding:const EdgeInsets.only(left:42,right:16),title:Text(tr('সব ${_subLabel(subEntry.key)}','All ${subEntry.key}'),style:const TextStyle(color:lightGold)),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:13),onTap:()=>_selectCategory(entry.key,subEntry.key)),
+          ...subEntry.value.map((leaf)=>ListTile(dense:true,contentPadding:const EdgeInsets.only(left:54,right:16),title:Text('•  ${_subLabel(leaf)}',style:const TextStyle(color:cream,fontSize:13)),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:12),onTap:()=>_selectCategory(entry.key,subEntry.key,leaf))),
+        ],
+      )).toList(),
+      ],
+    ))),
+    const SizedBox(height:20),const ShopFooter(),
+  ]);
 
   Widget offersPage(){final deals=_products.where((p)=>p.oldPrice>p.price).toList();return ListView(padding:const EdgeInsets.all(14),children:[SectionTitle(tr('বিশেষ অফার','Special Offers')),const SizedBox(height:8),Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:gold)),child:Text(tr('ওয়েবসাইটের বর্তমান পণ্যের অফার।','Offers on products currently listed on our website.'),style:const TextStyle(color:lightGold))),const SizedBox(height:12),...deals.map((p)=>ListTile(tileColor:panel,leading:SizedBox(width:52,height:52,child:ProductImage(url:p.image,fit:BoxFit.cover)),title:Text(p.name),subtitle:Text('৳${p.price.toStringAsFixed(0)}  •  ৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:gold)),trailing:Text('${((p.oldPrice-p.price)/p.oldPrice*100).round()}% OFF',style:const TextStyle(color:lightGold)),onTap:()=>openDetails(p))),const ShopFooter()]);}
 
