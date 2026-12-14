@@ -33,6 +33,7 @@ class Product {
   final double price, oldPrice, rating;
   final int stock;
   final String subcategory;
+  final String source;
   final List<String> variations;
 
   Product({
@@ -47,6 +48,7 @@ class Product {
     this.rating = 0,
     this.stock = 0,
     this.subcategory = '',
+    this.source = 'own',
   });
 
   static String _nameOf(dynamic value) {
@@ -125,6 +127,7 @@ class Product {
       stock: int.tryParse((json['stock_quantity'] ?? json['current_stock'] ?? json['stock'] ?? 0).toString()) ?? 0,
       rating: _number(json['average_rating'] ?? json['rating']),
       subcategory: subcategory,
+      source: (json['source'] ?? json['product_source'] ?? 'own').toString().toLowerCase(),
     );
   }
 }
@@ -175,6 +178,124 @@ class ProductApiService {
   }
 }
 
+
+
+class ShippingMethod {
+  final String name;
+  final double fee;
+  final String deliveryTime;
+  final String currency;
+
+  const ShippingMethod({
+    required this.name,
+    required this.fee,
+    required this.deliveryTime,
+    this.currency = 'BDT',
+  });
+}
+
+class ProductShippingResult {
+  final String source;
+  final bool available;
+  final List<ShippingMethod> methods;
+  final String message;
+
+  const ProductShippingResult({
+    required this.source,
+    required this.available,
+    required this.methods,
+    this.message = '',
+  });
+}
+
+class ShippingApiService {
+  static const String baseUrl = 'https://yourchoices.shop/api/v1';
+
+  static double _number(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  static Future<ProductShippingResult> fetch({
+    required int productId,
+    required int quantity,
+  }) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    try {
+      final uri = Uri.parse('$baseUrl/products/$productId/shipping').replace(
+        queryParameters: {
+          'quantity': '$quantity',
+          'country': 'BD',
+        },
+      );
+      final request = await client.getUrl(uri).timeout(const Duration(seconds: 25));
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      final response = await request.close().timeout(const Duration(seconds: 30));
+      final body = await response.transform(utf8.decoder).join();
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(body);
+      } catch (_) {
+        throw Exception('Shipping API returned an invalid response.');
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final message = decoded is Map
+            ? (decoded['message'] ?? 'Shipping request failed (${response.statusCode})').toString()
+            : 'Shipping request failed (${response.statusCode})';
+        throw Exception(message);
+      }
+      if (decoded is! Map || decoded['success'] != true) {
+        throw Exception(decoded is Map
+            ? (decoded['message'] ?? 'Shipping information could not be loaded.').toString()
+            : 'Shipping information could not be loaded.');
+      }
+
+      final source = (decoded['source'] ?? 'own').toString().toLowerCase();
+      final rawShipping = decoded['shipping'];
+      final shipping = rawShipping is Map
+          ? Map<String, dynamic>.from(rawShipping)
+          : <String, dynamic>{};
+      final methods = <ShippingMethod>[];
+      final rawOptions = shipping['options'];
+
+      if (rawOptions is List) {
+        for (final raw in rawOptions) {
+          if (raw is! Map) continue;
+          final option = Map<String, dynamic>.from(raw);
+          final name = (option['name'] ?? option['logisticName'] ?? option['method'] ?? option['title'] ?? 'Delivery').toString();
+          final fee = _number(option['fee_bdt'] ?? option['shipping_fee_bdt'] ?? option['price_bdt'] ?? option['fee'] ?? option['price'] ?? option['totalPostageFee'] ?? option['logisticPrice']);
+          final time = (option['aging'] ?? option['logisticAging'] ?? option['delivery_time'] ?? option['estimated_delivery'] ?? option['time'] ?? '').toString();
+          final currency = (option['currency'] ?? (option.containsKey('fee_bdt') ? 'BDT' : 'BDT')).toString();
+          methods.add(ShippingMethod(name: name, fee: fee, deliveryTime: time, currency: currency));
+        }
+      }
+
+      // Own-product delivery fees are returned by the same Laravel shipping endpoint.
+      if (methods.isEmpty && (shipping.containsKey('inside_dhaka') || shipping.containsKey('outside_dhaka'))) {
+        methods.add(ShippingMethod(
+          name: 'Inside Dhaka',
+          fee: _number(shipping['inside_dhaka']),
+          deliveryTime: (shipping['inside_dhaka_delivery_time'] ?? shipping['delivery_time'] ?? '').toString(),
+        ));
+        methods.add(ShippingMethod(
+          name: 'Outside Dhaka',
+          fee: _number(shipping['outside_dhaka']),
+          deliveryTime: (shipping['outside_dhaka_delivery_time'] ?? shipping['delivery_time'] ?? '').toString(),
+        ));
+      }
+
+      final available = shipping['available'] == true || methods.isNotEmpty;
+      return ProductShippingResult(
+        source: source,
+        available: available,
+        methods: methods,
+        message: (shipping['message'] ?? decoded['message'] ?? '').toString(),
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+}
 
 class AuthApiService {
   static const String baseUrl = 'https://yourchoices.shop/api/v1';
@@ -724,7 +845,76 @@ class ProductDetailsPage extends StatefulWidget {
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage> {
   late String variation; String selectedSize='M'; int quantity=1; late bool favorite;
-  @override void initState(){super.initState();variation=widget.product.variations.first;favorite=widget.isFavorite;}
+  bool _loadingShipping=false;
+  ProductShippingResult? _shippingResult;
+  String? _shippingError;
+
+  @override void initState(){
+    super.initState();
+    variation=widget.product.variations.first;
+    favorite=widget.isFavorite;
+    _loadShipping();
+  }
+
+  Future<void> _loadShipping() async {
+    setState(() { _loadingShipping=true; _shippingError=null; });
+    try {
+      final result=await ShippingApiService.fetch(productId:widget.product.id,quantity:quantity);
+      if(!mounted)return;
+      setState(()=>_shippingResult=result);
+    } catch(error) {
+      if(!mounted)return;
+      setState(()=>_shippingError=error.toString().replaceFirst('Exception: ',''));
+    } finally {
+      if(mounted)setState(()=>_loadingShipping=false);
+    }
+  }
+
+  Widget _shippingPanel() {
+    return Card(
+      color:panel,
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),side:BorderSide(color:gold.withOpacity(.35))),
+      child:Padding(
+        padding:const EdgeInsets.all(13),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[
+            const Icon(Icons.local_shipping_outlined,color:gold),
+            const SizedBox(width:8),
+            Expanded(child:Text(tr('শিপিং মেথড ও ডেলিভারি সময়','Shipping Methods & Delivery Time'),style:const TextStyle(color:gold,fontWeight:FontWeight.bold))),
+            IconButton(onPressed:_loadingShipping?null:_loadShipping,icon:const Icon(Icons.refresh,color:lightGold),tooltip:tr('আবার চেষ্টা করুন','Refresh')),
+          ]),
+          if(_loadingShipping) const Padding(padding:EdgeInsets.all(12),child:Center(child:CircularProgressIndicator(color:gold,strokeWidth:2))),
+          if(!_loadingShipping && _shippingError!=null) ...[
+            Text(_shippingError!,style:const TextStyle(color:Colors.redAccent,fontSize:12)),
+            TextButton(onPressed:_loadShipping,child:Text(tr('আবার চেষ্টা করুন','Try again'))),
+          ],
+          if(!_loadingShipping && _shippingError==null && (_shippingResult==null || !_shippingResult!.available || _shippingResult!.methods.isEmpty))
+            Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(
+              _shippingResult?.message.isNotEmpty==true ? _shippingResult!.message : tr('এই পণ্যের শিপিং তথ্য এখন API থেকে পাওয়া যাচ্ছে না।','Shipping information is not currently available from the API.'),
+              style:const TextStyle(color:Colors.white70,fontSize:12),
+            )),
+          if(!_loadingShipping && _shippingResult!=null && _shippingResult!.methods.isNotEmpty)
+            ..._shippingResult!.methods.map((method)=>Container(
+              margin:const EdgeInsets.only(top:7),
+              padding:const EdgeInsets.symmetric(horizontal:10,vertical:9),
+              decoration:BoxDecoration(color:black,borderRadius:BorderRadius.circular(10)),
+              child:Row(children:[
+                const Icon(Icons.check_circle_outline,color:lightGold,size:18),
+                const SizedBox(width:8),
+                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text(method.name,style:const TextStyle(color:cream,fontWeight:FontWeight.w600)),
+                  if(method.deliveryTime.isNotEmpty)Text('${tr('ডেলিভারি সময়','Delivery time')}: ${method.deliveryTime}',style:const TextStyle(color:Colors.white60,fontSize:11)),
+                ])),
+                Text(method.fee<=0?tr('ফ্রি','Free'):'৳${method.fee.toStringAsFixed(0)}',style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+              ]),
+            )),
+          const SizedBox(height:4),
+          Text(tr('বাংলাদেশে ডেলিভারির তথ্য','Shipping information for Bangladesh'),style:const TextStyle(color:Colors.white38,fontSize:10)),
+        ]),
+      ),
+    );
+  }
+
   @override Widget build(BuildContext context) {
     final p=widget.product; final related=widget.allProducts.where((x)=>x.category==p.category&&x.id!=p.id).toList();
     return Scaffold(appBar:AppBar(title:const Text('Product Details')),body:ListView(padding:const EdgeInsets.all(16),children:[
@@ -735,13 +925,13 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
         Row(children:[Icon(p.stock>0?Icons.check_circle:Icons.cancel,color:p.stock>0?Colors.green:Colors.red,size:14),const SizedBox(width:4),Text(p.stock>0?'In Stock':'Out of Stock',style:const TextStyle(color:lightGold,fontSize:12))]),
         Row(children:[const Icon(Icons.star,color:gold,size:14),const SizedBox(width:3),Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} (Reviews)' : 'No reviews yet',style:const TextStyle(color:lightGold,fontSize:12))]),
       ]),
-      const SizedBox(height:5),
-      Row(children:[const Icon(Icons.local_shipping_outlined,color:gold,size:14),const SizedBox(width:5),const Text('Estimated Delivery: 3–5 Business Days',style:TextStyle(color:Colors.grey,fontSize:11))]),
+      const SizedBox(height:12),
+      _shippingPanel(),
       const SizedBox(height:18),const SectionTitle('Choose Variation'),
       Wrap(spacing:8,children:p.variations.map((v)=>ChoiceChip(label:Text(v),selected:variation==v,selectedColor:gold,labelStyle:TextStyle(color:variation==v?black:cream),onSelected:(_)=>setState(()=>variation=v))).toList()),
       if(p.category=='Fashion')... [const SizedBox(height:14),const SectionTitle('Choose Size'),Wrap(spacing:8,children:['S','M','L','XL','XXL','3XL'].map((size)=>ChoiceChip(label:Text(size),selected:selectedSize==size,selectedColor:gold,labelStyle:TextStyle(color:selectedSize==size?black:cream),onSelected:(_)=>setState(()=>selectedSize=size))).toList())],
       const SizedBox(height:14),const SectionTitle('Quantity'),
-      Row(children:[IconButton(onPressed:()=>setState(()=>quantity=quantity>1?quantity-1:1),icon:const Icon(Icons.remove_circle_outline,color:gold)),Text('$quantity',style:const TextStyle(fontSize:18)),IconButton(onPressed:()=>setState(()=>quantity=quantity<p.stock?quantity+1:quantity),icon:const Icon(Icons.add_circle_outline,color:gold))]),
+      Row(children:[IconButton(onPressed:(){if(quantity>1){setState(()=>quantity--);_loadShipping();}},icon:const Icon(Icons.remove_circle_outline,color:gold)),Text('$quantity',style:const TextStyle(fontSize:18)),IconButton(onPressed:(){if(quantity<p.stock){setState(()=>quantity++);_loadShipping();}},icon:const Icon(Icons.add_circle_outline,color:gold))]),
       const SizedBox(height:10),
       Row(children:[
         Expanded(child:goldButton('Add to Cart',p.stock>0?()=>widget.onAdd(p,p.category=='Fashion'?'$variation / Size: $selectedSize':variation,quantity):null)),
@@ -929,7 +1119,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         const Divider(color:gold),const SectionTitle('Delivery & Payment'),Text('Delivery: $delivery'),Text('Payment: $payment'),
       ]))),const SizedBox(height:16),goldButton(submitting?'PLEASE WAIT...':'CONFIRM YOUR ORDER',submitting?null:confirm),
     ],
-    const SizedBox(height:14),const Text('Demo checkout only. Real order processing and payment require backend/API integration.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
+    const SizedBox(height:14),const Text('Product Details page loads shipping methods from the Your Choices API. Checkout delivery charges, order submission and payment are still demo-only.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
   ]));
 }
 
