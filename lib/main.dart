@@ -89,7 +89,7 @@ String _mapWebsiteCategoryToApp(String rawCategory, String productName) {
 void main() => runApp(const YourChoicesApp());
 
 // Product catalogue and email/password authentication use the Your Choices Laravel API.
-// Version 7: preserves the app structure, implements the approved stacked Product Details layout, and adds automatic category matching from category names and product names. Checkout source splitting is a local preview; server-side order submission still needs the matching Laravel endpoint update.
+// Version 8: adds a three-second black-and-gold branded intro screen with website, tagline, and owner names. Preserves the approved Product Details layout and automatic category matching. Checkout source splitting is a local preview; server-side order submission still needs the matching Laravel endpoint update.
 
 class Product {
   final int id;
@@ -551,6 +551,109 @@ class ShopOrder {
     required this.items});
 }
 
+class YourChoicesIntro extends StatefulWidget {
+  final VoidCallback onFinished;
+  const YourChoicesIntro({super.key, required this.onFinished});
+
+  @override
+  State<YourChoicesIntro> createState() => _YourChoicesIntroState();
+}
+
+class _YourChoicesIntroState extends State<YourChoicesIntro> {
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) widget.onFinished();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: black,
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF090909), Color(0xFF19150A), Color(0xFF090909)],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 94,
+                    height: 94,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: gold, width: 1.5),
+                      color: panel,
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x44D4AF37), blurRadius: 28, spreadRadius: 2),
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/your_choices_logo.png',
+                        width: 82,
+                        height: 82,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.shopping_bag_outlined, color: lightGold, size: 48),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  const Text(
+                    'Your Choices',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: lightGold, fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: 1.1),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'yourchoices.shop',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 1.4),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Shop Smart- Live Better',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.w500, letterSpacing: .4),
+                  ),
+                  const SizedBox(height: 42),
+                  Container(width: 54, height: 1, color: gold.withOpacity(.75)),
+                  const SizedBox(height: 18),
+                  const Text('Owned by', style: TextStyle(color: Colors.white70, fontSize: 13, letterSpacing: 1.1)),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Ahammed Rayhan & Mojammel Emon',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: lightGold, fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 42),
+                  const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: gold),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class YourChoicesApp extends StatefulWidget {
   const YourChoicesApp({super.key});
   @override State<YourChoicesApp> createState()=>_YourChoicesAppState();
@@ -558,6 +661,7 @@ class YourChoicesApp extends StatefulWidget {
 class _YourChoicesAppState extends State<YourChoicesApp> {
   // The app-level navigator is used by callbacks originating below MaterialApp.
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  bool _introFinished = false;
   bool loggedIn=false;
   String customerName='',customerEmail='',phone='';
   final List<CartItem> cart=[];
@@ -671,7 +775,9 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
       colorScheme:const ColorScheme.dark(primary:gold,secondary:lightGold,surface:panel),
       appBarTheme:const AppBarTheme(backgroundColor:black,foregroundColor:gold,elevation:0),
       useMaterial3:true),
-    home:StorePage(
+    home: !_introFinished
+        ? YourChoicesIntro(onFinished: () { if (mounted) setState(() => _introFinished = true); })
+        : StorePage(
       loggedIn:loggedIn,customerName:customerName,customerEmail:customerEmail,
       phone:phone,cart:cart,cartCount:cartCount,wishlist:wishlist,orders:orders,
       onAdd:addToCart,onQty:changeQty,onWishlist:toggleWishlist,onLogin:requestLogin,
