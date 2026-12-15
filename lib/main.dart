@@ -1408,14 +1408,14 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
               Text(tr('কালার নির্বাচন করুন', 'Select Color'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
               // Compact color swatches: smaller than the independent gallery thumbnails.
-              SizedBox(height: 54, child: ListView(scrollDirection: Axis.horizontal, children: colors.map((colorName) {
+              SizedBox(height: 58, child: ListView(scrollDirection: Axis.horizontal, children: colors.map((colorName) {
                 final selected = variation == colorName;
                 final thumb = p.variationImages[colorName]!;
                 return GestureDetector(
                   onTap: () => setState(() { variation = colorName; selectedColorImage = thumb; }),
                   child: Container(width: 44, margin: const EdgeInsets.only(right: 6), padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? gold : Colors.white24, width: selected ? 1.2 : 0.8)),
-                    child: Column(children: [Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(4), child: ProductImage(url: thumb, fit: BoxFit.cover))), const SizedBox(height: 1), Text(colorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? lightGold : cream, fontSize: 7))]),
+                    child: Column(children: [SizedBox(width: 34, height: 34, child: ClipRRect(borderRadius: BorderRadius.circular(4), child: ProductImage(url: thumb, fit: BoxFit.cover))), const SizedBox(height: 2), SizedBox(width: 38, child: Text(colorName, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? lightGold : cream, fontSize: 7)))]),
                   ),
                 );
               }).toList())),
@@ -1445,7 +1445,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
               onPressed: () => showModalBottomSheet(context: context, backgroundColor: panel, isScrollControlled: true, builder: (ctx) => SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: SingleChildScrollView(child: Text(p.description.isEmpty ? tr('বিবরণ পাওয়া যায়নি', 'No description available') : p.description, style: const TextStyle(color: cream, height: 1.4)))))),
               child: Text(tr('আরও দেখুন', 'View More'), style: const TextStyle(color: lightGold, fontSize: 10)),
             )]),
-            if (p.description.isNotEmpty) Text(p.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 10, height: 1.25)),
+            if (p.description.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: SelectableText(p.description, style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.45))),
             SizedBox(height: gap),
             Text(tr('কাস্টমার রিভিউ', 'Customer Reviews'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
             Text(p.rating > 0 ? '★ ${p.rating.toStringAsFixed(1)}' : tr('এখনও কোনো রিভিউ নেই', 'No reviews yet'), style: const TextStyle(color: lightGold, fontSize: 10)),
