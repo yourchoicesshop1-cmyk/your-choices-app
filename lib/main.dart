@@ -585,8 +585,25 @@ class CartItem {
   final Product product;
   final String variation;
   int quantity;
-  CartItem(this.product, this.variation, this.quantity);
-  CartItem copy() => CartItem(product, variation, quantity);
+  final String shippingMethodName;
+  final double shippingFee;
+  final String shippingEta;
+  final String shippingCurrency;
+
+  CartItem(this.product, String variationText, this.quantity)
+      : shippingMethodName = _extract(variationText, r'Shipping: (.*?) / Fee:'),
+        shippingFee = double.tryParse(_extract(variationText, r'/ Fee: ([0-9]+(?:\.[0-9]+)?)') ) ?? 0,
+        shippingEta = _extract(variationText, r'/ ETA: (.*?) / Currency:'),
+        shippingCurrency = _extract(variationText, r'/ Currency: ([A-Z]{3})'),
+        variation = _cleanVariation(variationText);
+
+  static String _extract(String value, String pattern) =>
+      RegExp(pattern).firstMatch(value)?.group(1)?.trim() ?? '';
+  static String _cleanVariation(String value) => value
+      .replaceAll(RegExp(r' / Shipping: .*$', dotAll: true), '')
+      .trim();
+  CartItem copy() => CartItem(product, variation +
+      (shippingMethodName.isEmpty ? '' : ' / Shipping: $shippingMethodName / Fee: $shippingFee / ETA: $shippingEta / Currency: $shippingCurrency'), quantity);
 }
 
 class ShopOrder {
@@ -790,12 +807,17 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
             sequence++;
             final sourceItems = entry.value;
             final sourceSubtotal = sourceItems.fold<double>(0, (sum, item) => sum + item.product.price * item.quantity);
+            final sourceShipping = sourceItems.fold<double>(0, (sum, item) => sum + item.shippingFee);
+            final sourceDelivery = sourceItems.map((item) => item.shippingMethodName.isEmpty
+                ? 'Shipping not selected for ${item.product.name}'
+                : '${item.product.name}: ${item.shippingMethodName} (৳${item.shippingFee.toStringAsFixed(2)})${item.shippingEta.isEmpty ? '' : ' • ${item.shippingEta}'}')
+                .join(' | ');
             orders.insert(0,ShopOrder(
               id:'YC${DateTime.now().millisecondsSinceEpoch}-$sequence',
               date:DateTime.now().toString().substring(0,16),
               address:address,status:'Pending',payment:payment,
-              delivery: entry.key == 'Own Product' ? 'Inside/Outside Dhaka (select at checkout)' : 'Shipping via ${entry.key}',
-              note:note,total:sourceSubtotal,source:entry.key,
+              delivery: sourceDelivery,
+              note:note,total:sourceSubtotal + sourceShipping,source:entry.key,
               items:sourceItems.map((e)=>'${e.product.name} (${e.variation}) × ${e.quantity}').toList(),
             ));
           }
@@ -1408,14 +1430,14 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
               Text(tr('কালার নির্বাচন করুন', 'Select Color'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
               // Compact color swatches: smaller than the independent gallery thumbnails.
-              SizedBox(height: 58, child: ListView(scrollDirection: Axis.horizontal, children: colors.map((colorName) {
+              SizedBox(height: 54, child: ListView(scrollDirection: Axis.horizontal, children: colors.map((colorName) {
                 final selected = variation == colorName;
                 final thumb = p.variationImages[colorName]!;
                 return GestureDetector(
                   onTap: () => setState(() { variation = colorName; selectedColorImage = thumb; }),
                   child: Container(width: 44, margin: const EdgeInsets.only(right: 6), padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? gold : Colors.white24, width: selected ? 1.2 : 0.8)),
-                    child: Column(children: [SizedBox(width: 34, height: 34, child: ClipRRect(borderRadius: BorderRadius.circular(4), child: ProductImage(url: thumb, fit: BoxFit.cover))), const SizedBox(height: 2), SizedBox(width: 38, child: Text(colorName, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? lightGold : cream, fontSize: 7)))]),
+                    child: Column(children: [Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(4), child: ProductImage(url: thumb, fit: BoxFit.cover))), const SizedBox(height: 1), Text(colorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? lightGold : cream, fontSize: 7))]),
                   ),
                 );
               }).toList())),
@@ -1435,9 +1457,9 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             ]),
             SizedBox(height: gap),
             Row(children: [
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('কার্টে যোগ করুন', 'ADD TO CART'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onAdd(p, '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(0)} ${m.currency}', quantity); } : null))),
+              Expanded(child: SizedBox(height: 39, child: goldButton(tr('কার্টে যোগ করুন', 'ADD TO CART'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onAdd(p, '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(2)} / ETA: ${m.deliveryTime} / Currency: ${m.currency}', quantity); } : null))),
               const SizedBox(width: 8),
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('এখনই কিনুন', 'BUY NOW'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onBuyNow(p, '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(0)} ${m.currency}', quantity); } : null))),
+              Expanded(child: SizedBox(height: 39, child: goldButton(tr('এখনই কিনুন', 'BUY NOW'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onBuyNow(p, '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(2)} / ETA: ${m.deliveryTime} / Currency: ${m.currency}', quantity); } : null))),
             ]),
             SizedBox(height: gap),
             Row(children: [Expanded(child: Text(tr('বিবরণ', 'Description'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold))), TextButton(
@@ -1445,7 +1467,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
               onPressed: () => showModalBottomSheet(context: context, backgroundColor: panel, isScrollControlled: true, builder: (ctx) => SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: SingleChildScrollView(child: Text(p.description.isEmpty ? tr('বিবরণ পাওয়া যায়নি', 'No description available') : p.description, style: const TextStyle(color: cream, height: 1.4)))))),
               child: Text(tr('আরও দেখুন', 'View More'), style: const TextStyle(color: lightGold, fontSize: 10)),
             )]),
-            if (p.description.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: SelectableText(p.description, style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.45))),
+            if (p.description.isNotEmpty) Text(p.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 10, height: 1.25)),
             SizedBox(height: gap),
             Text(tr('কাস্টমার রিভিউ', 'Customer Reviews'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
             Text(p.rating > 0 ? '★ ${p.rating.toStringAsFixed(1)}' : tr('এখনও কোনো রিভিউ নেই', 'No reviews yet'), style: const TextStyle(color: lightGold, fontSize: 10)),
@@ -1586,13 +1608,22 @@ class CheckoutPage extends StatefulWidget {
 }
 class _CheckoutPageState extends State<CheckoutPage> {
   late List<String>saved;late String selected;late TextEditingController address,name,phone;
-  final note=TextEditingController();int step=0;bool submitting=false;String delivery='Standard Delivery',payment='Cash on Delivery';
+  final note=TextEditingController();int step=0;bool submitting=false;String delivery='Selected methods from Product Details',payment='Cash on Delivery';
   double get subtotal=>widget.items.fold(0,(s,e)=>s+e.product.price*e.quantity);
-  double get shipping=>delivery=='Standard Delivery'?80:150;
+  double get shipping=>widget.items.fold(0,(s,e)=>s+e.shippingFee);
   double get total=>subtotal+shipping;
+  Map<String,List<CartItem>> get sourceGroups {
+    final groups=<String,List<CartItem>>{};
+    for(final item in widget.items){
+      final raw=item.product.source.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+      final source=raw.contains('cj')?'CJ Dropshipping':raw.contains('ali')?'AliExpress':'Own Product';
+      groups.putIfAbsent(source,()=>[]).add(item);
+    }
+    return groups;
+  }
   @override void initState(){super.initState();saved=List.from(widget.addresses);selected=widget.initialAddress;address=TextEditingController(text:selected);name=TextEditingController(text:widget.customerName);phone=TextEditingController(text:widget.customerPhone);}
   void saveAddress(){final a=address.text.trim();if(a.isEmpty)return;setState((){if(!saved.contains(a))saved.add(a);selected=a;});widget.onSaveAddress(a);}
-  void nextToPayment(){if(name.text.trim().isEmpty||phone.text.trim().isEmpty||address.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please complete name, mobile number and delivery address.')));return;}saveAddress();setState(()=>step=1);}
+  void nextToPayment(){if(name.text.trim().isEmpty||phone.text.trim().isEmpty||address.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please complete name, mobile number and delivery address.')));return;}if(widget.items.any((item)=>item.shippingMethodName.isEmpty)){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please open each product and select its shipping method before checkout.')));return;}saveAddress();setState(()=>step=1);}
   void nextToReview()=>setState(()=>step=2);
   void confirm(){if(submitting)return;if(name.text.trim().isEmpty||phone.text.trim().isEmpty||address.text.trim().isEmpty)return;setState(()=>submitting=true);widget.onPlaceOrder(address.text.trim(),note.text.trim(),total,payment,delivery);Navigator.pop(context,true);}
   @override void dispose(){address.dispose();name.dispose();phone.dispose();note.dispose();super.dispose();}
@@ -1611,8 +1642,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
       Align(alignment:Alignment.centerRight,child:TextButton(onPressed:saveAddress,child:const Text('SAVE ADDRESS',style:TextStyle(color:lightGold)))),
       heading('Customer Note (Optional)'),TextField(controller:note,maxLines:3,decoration:const InputDecoration(hintText:'Any special instructions for your order?')),
       heading('Shipping / Delivery Method'),
-      RadioListTile<String>(value:'Standard Delivery',groupValue:delivery,activeColor:gold,title:const Text('Standard Delivery'),subtitle:const Text('৳80'),onChanged:(v)=>setState(()=>delivery=v!)),
-      RadioListTile<String>(value:'Express Delivery',groupValue:delivery,activeColor:gold,title:const Text('Express Delivery'),subtitle:const Text('৳150'),onChanged:(v)=>setState(()=>delivery=v!)),
+      ...sourceGroups.entries.map((entry)=>Card(color:panel,child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(entry.key,style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
+        ...entry.value.map((item)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Text('${item.product.name}: ${item.shippingMethodName.isEmpty ? 'No method selected' : item.shippingMethodName} • ${item.shippingFee.toStringAsFixed(2)} ${item.shippingCurrency.isEmpty ? 'BDT' : item.shippingCurrency}${item.shippingEta.isEmpty ? '' : ' • ${item.shippingEta}'}',style:const TextStyle(color:cream,fontSize:12)))),
+      ])))),
       heading('Order Summary'),summary(),const SizedBox(height:16),goldButton('PROCEED TO PAYMENT',nextToPayment),
     ]else if(step==1)...[
       heading('Select Payment Method'),
@@ -1622,10 +1655,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
       heading('Review Your Order'),summary(),
       Card(color:panel,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const SectionTitle('Customer Details'),const SizedBox(height:8),Text('Name: ${name.text}'),Text('Mobile: ${phone.text}'),Text('Address: ${address.text}'),Text('Note: ${note.text.isEmpty?'No note':note.text}'),
-        const Divider(color:gold),const SectionTitle('Delivery & Payment'),Text('Delivery: $delivery'),Text('Payment: $payment'),
+        const Divider(color:gold),const SectionTitle('Delivery & Payment'),Text('Delivery: $delivery'), ...sourceGroups.entries.map((entry)=>Text('${entry.key}: ৳${entry.value.fold<double>(0,(sum,item)=>sum+item.shippingFee).toStringAsFixed(2)}')),Text('Payment: $payment'),
       ]))),const SizedBox(height:16),goldButton(submitting?'PLEASE WAIT...':'CONFIRM YOUR ORDER',submitting?null:confirm),
     ],
-    const SizedBox(height:14),const Text('Shipping options can load from the product shipping API. Source-wise orders are currently separated in the app preview; Laravel Admin order submission and live source-specific shipping totals still require the matching backend API update.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
+    const SizedBox(height:14),const Text('Shipping fees shown here are carried forward from the selected Product Details methods. Live alternative-method changes at checkout require the server to return each source's available options.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
   ]));
 }
 
