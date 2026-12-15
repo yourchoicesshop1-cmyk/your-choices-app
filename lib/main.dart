@@ -13,83 +13,19 @@ const cream = Color(0xFFFFF8E7);
 final ValueNotifier<bool> isBangla = ValueNotifier<bool>(true);
 String tr(String bn, String en) => isBangla.value ? bn : en;
 
-// App-side category hierarchy: Parent > Subcategory > Sub-subcategory.
-// Website category names will be mapped into this structure in the API sync phase.
-const Map<String, Map<String, List<String>>> shopCategoryTree = {
-  'Fashion': {
-    "Men's Fashion": ['Men Clothing', 'Men Shoes', 'Men Bags', 'Men Accessories'],
-    "Women's Fashion": ['Women Clothing', 'Women Shoes', 'Women Bags', 'Women Accessories'],
-    "Kids Fashion": ['Kids Clothing', 'Kids Shoes', 'Kids Accessories'],
-  },
-  'Electronics': {
-    'Mobile Phones & Tablets': ['Smartphones', 'Tablets', 'Phone Gadgets'],
-    'Computers & Accessories': ['Laptops', 'Keyboards & Mouse', 'Computer Accessories'],
-    'Audio Devices': ['Earbuds', 'Headphones', 'Speakers'],
-    'Smart Gadgets': ['Smart Watches', 'Fitness Bands', 'Other Gadgets'],
-  },
-  'Mobile Accessories': {
-    'Phone Protection': ['Phone Covers', 'Screen Protectors'],
-    'Charging': ['Chargers', 'Cables', 'Power Banks'],
-    'Mobile Gadgets': ['Phone Holders', 'Other Mobile Accessories'],
-  },
-  'Beauty & Cosmetics': {
-    'Skincare': ['Face Care', 'Body Care', 'Sunscreen'],
-    'Makeup': ['Face Makeup', 'Eye Makeup', 'Lip Makeup'],
-    'Hair Care': ['Hair Tools', 'Hair Products'],
-  },
-  'Automobile & Motorcycle': {
-    'Car Accessories': ['Car Interior', 'Car Exterior', 'Car Electronics'],
-    'Motorcycle Accessories': ['Bike Parts', 'Riding Gear', 'Bike Gadgets'],
-  },
-  'Watches': {
-    "Men's Watches": ['Analog Watches', 'Digital Watches', 'Luxury Watches'],
-    "Women's Watches": ['Analog Watches', 'Digital Watches', 'Fashion Watches'],
-    'Watch Accessories': ['Watch Straps', 'Watch Tools'],
-  },
-  'Pet Products': {
-    'Dogs': ['Dog Toys', 'Dog Clothing', 'Dog Feeding'],
-    'Cats': ['Cat Toys', 'Cat Feeding', 'Cat Accessories'],
-    'Pet Accessories': ['Collars & Leashes', 'Grooming', 'Pet Travel'],
-  },
-  'Home & Living': {
-    'Home Decor': ['Wall Decor', 'Lighting', 'Decor Accessories'],
-    'Kitchen & Dining': ['Kitchen Tools', 'Cookware', 'Dining Accessories'],
-    'Furniture & Storage': ['Furniture', 'Storage & Organization'],
-    'Home Improvement': ['Cleaning', 'Bathroom Accessories'],
-  },
+const Map<String, List<String>> shopCategories = {
+  'Fashion': ["Men's Fashion", "Women's Fashion", 'Shoes', 'Bags'],
+  'Electronics': ['Smart Watch', 'Earbuds', 'Chargers', 'Gadgets'],
+  'Mobile Accessories': ['Phone Covers', 'Power Banks', 'Cables'],
+  'Beauty & Cosmetics': ['Skincare', 'Makeup', 'Hair Care'],
+  'Automobile & Motorcycle': ['Bike Accessories', 'Car Accessories'],
+  'Pet Products': ['Pet Toys', 'Collars', 'Feeding Accessories'],
 };
-
-String _normalizeCategoryText(String value) => value
-    .toLowerCase()
-    .replaceAll('&', ' and ')
-    .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
-    .replaceAll(RegExp(r'\s+'), ' ')
-    .trim();
-
-String _mapWebsiteCategoryToApp(String rawCategory, String productName) {
-  String? classify(String value) {
-    final text = _normalizeCategoryText(value);
-    bool has(List<String> words) => words.any((word) => text.contains(_normalizeCategoryText(word)));
-    // Specific product families are checked before broad category names.
-    if (has(['pet', 'dog', 'cat', 'bird', 'aquarium', 'puppy', 'kitten', 'pet supplies'])) return 'Pet Products';
-    if (has(['motorcycle', 'motorbike', 'car accessories', 'automotive', 'automobile', 'vehicle', 'bike parts', 'car parts', 'riding gear'])) return 'Automobile & Motorcycle';
-    if (has(['smart watch', 'smartwatch', 'wrist watch', 'wristwatch', 'watch strap', 'watch band', 'watch'])) return 'Watches';
-    if (has(['beauty', 'cosmetic', 'skincare', 'skin care', 'makeup', 'hair care', 'haircare', 'lipstick', 'mascara', 'serum', 'moisturizer', 'sunscreen'])) return 'Beauty & Cosmetics';
-    if (has(['phone case', 'phone cover', 'mobile cover', 'screen protector', 'tempered glass', 'charger', 'charging cable', 'usb cable', 'power bank', 'phone holder', 'mobile accessories', 'mobile accessory', 'earphone case'])) return 'Mobile Accessories';
-    if (has(['fashion', 'clothing', 'apparel', 'men wear', 'women wear', 'shoes', 'handbag', 'dress', 'jacket', 'shirt', 'pants', 'jeans', 'saree', 'kurti', 'sneaker', 'backpack'])) return 'Fashion';
-    if (has(['home and living', 'home decor', 'kitchen', 'dining', 'furniture', 'storage', 'decor', 'cookware', 'cleaning', 'bathroom', 'bedsheet', 'pillow', 'lamp', 'home improvement'])) return 'Home & Living';
-    if (has(['electronics', 'electronic', 'smartphone', 'mobile phone', 'cell phone', 'tablet', 'ipad', 'computer', 'laptop', 'keyboard', 'mouse', 'earbud', 'headphone', 'speaker', 'camera', 'projector', 'electrical appliance', 'gadget'])) return 'Electronics';
-    return null;
-  }
-
-  // Trust a recognized website category first; use the product title only as fallback.
-  return classify(rawCategory) ?? classify(productName) ?? 'Other';
-}
 
 void main() => runApp(const YourChoicesApp());
 
 // Product catalogue and email/password authentication use the Your Choices Laravel API.
-// Version 10: removes the website URL from the three-second intro and places the owners' names in small text at the bottom. Preserves the approved Product Details layout and automatic category matching. Checkout source splitting is a local preview; server-side order submission still needs the matching Laravel endpoint update.
+// Checkout/payment submission remains local demo functionality until its backend contract is verified.
 
 class Product {
   final int id;
@@ -97,13 +33,7 @@ class Product {
   final double price, oldPrice, rating;
   final int stock;
   final String subcategory;
-  final String subsubcategory;
-  final String source;
   final List<String> variations;
-  final List<String> galleryImages;
-  final Map<String, String> variationImages;
-  final List<String> sizes;
-  final int reviewCount;
 
   Product({
     required this.id,
@@ -117,12 +47,6 @@ class Product {
     this.rating = 0,
     this.stock = 0,
     this.subcategory = '',
-    this.subsubcategory = '',
-    this.source = 'own',
-    this.galleryImages = const [],
-    this.variationImages = const {},
-    this.sizes = const [],
-    this.reviewCount = 0,
   });
 
   static String _nameOf(dynamic value) {
@@ -140,50 +64,20 @@ class Product {
   }
 
   factory Product.fromJson(Map<String, dynamic> json) {
-    // Laravel may expose category in several common JSON shapes.
-    final categoryValue = json['category'] ?? json['category_name'] ??
-        json['categoryName'] ?? json['product_category'] ?? json['category_title'];
-    String rawCategory = _nameOf(categoryValue);
-    if (rawCategory.isEmpty && json['categories'] is List && (json['categories'] as List).isNotEmpty) {
-      rawCategory = (json['categories'] as List).map(_nameOf).where((v) => v.isNotEmpty).join(' ');
+    final categoryValue = json['category'] ?? json['category_name'];
+    String category = _nameOf(categoryValue);
+    if (category.isEmpty && json['categories'] is List && (json['categories'] as List).isNotEmpty) {
+      category = _nameOf((json['categories'] as List).first);
     }
-    if (rawCategory.isEmpty && json['category'] is Map) {
-      final categoryMap = Map<String, dynamic>.from(json['category'] as Map);
-      rawCategory = _nameOf(categoryMap['name'] ?? categoryMap['title'] ?? categoryMap['category_name']);
-    }
-    final category = _mapWebsiteCategoryToApp(rawCategory, (json['name'] ?? '').toString());
+    if (category.isEmpty) category = 'Other';
 
     final subValue = json['subCategory'] ?? json['subcategory'] ?? json['sub_category'];
     final subcategory = _nameOf(subValue);
-    final subSubValue = json['subSubCategory'] ?? json['sub_subcategory'] ?? json['subsubcategory'];
-    final subsubcategory = _nameOf(subSubValue);
 
     String image = (json['picture_url'] ?? json['picture'] ?? json['image'] ?? json['thumbnail'] ?? '').toString();
     if (image.isEmpty && json['galleries'] is List && (json['galleries'] as List).isNotEmpty) {
       final first = (json['galleries'] as List).first;
       if (first is Map) image = (first['picture_url'] ?? first['image_url'] ?? first['image'] ?? first['picture'] ?? '').toString();
-    }
-
-    final galleryImages = <String>[];
-    final rawGallery = json['galleries'] ?? json['gallery'] ?? json['images'];
-    if (rawGallery is List) {
-      for (final entry in rawGallery) {
-        final url = entry is Map
-            ? (entry['picture_url'] ?? entry['image_url'] ?? entry['image'] ?? entry['picture'] ?? entry['url'] ?? '').toString()
-            : entry.toString();
-        if (url.startsWith('http') && !galleryImages.contains(url)) galleryImages.add(url);
-      }
-    }
-    if (image.startsWith('http') && !galleryImages.contains(image)) galleryImages.insert(0, image);
-    final variationImages = <String, String>{};
-    final rawVariantImages = json['variants'] ?? json['product_variants'] ?? json['skus'];
-    if (rawVariantImages is List) {
-      for (final entry in rawVariantImages) {
-        if (entry is! Map) continue;
-        final name = _nameOf(entry['color'] ?? entry['attribute_value'] ?? entry['value'] ?? entry['name'] ?? entry['variant_name']);
-        final url = (entry['image'] ?? entry['image_url'] ?? entry['picture'] ?? entry['picture_url'] ?? '').toString();
-        if (name.isNotEmpty && url.startsWith('http')) variationImages[name] = url;
-      }
     }
 
     final price = _number(json['final_price'] ?? json['price']);
@@ -202,17 +96,14 @@ class Product {
     if (rawVariations is List) {
       for (final item in rawVariations) {
         if (item is Map) {
-          final attributeName = (item['attribute_name'] ?? item['attribute'] ??
-              item['type'] ?? item['name'] ?? item['title'] ?? '').toString().toLowerCase();
-          final isSizeAttribute = attributeName.contains('size') || attributeName.contains('সাইজ');
           final values = item['values'] ?? item['options'];
-          if (values is List && !isSizeAttribute) {
+          if (values is List) {
             for (final value in values) {
               final name = _nameOf(value);
               if (name.isNotEmpty && !variationNames.contains(name)) variationNames.add(name);
             }
           }
-          final name = _nameOf(item['value'] ?? item['attribute_value'] ?? item['color'] ?? (isSizeAttribute ? null : item['size']) ?? (isSizeAttribute ? null : item['name']) ?? item['title']);
+          final name = _nameOf(item['value'] ?? item['attribute_value'] ?? item['color'] ?? item['size'] ?? item['name'] ?? item['title']);
           if (name.isNotEmpty && !variationNames.contains(name)) variationNames.add(name);
         } else {
           final name = item.toString().trim();
@@ -221,44 +112,6 @@ class Product {
       }
     }
     if (variationNames.isEmpty) variationNames.add('Default');
-
-    // Read only sizes actually supplied by the product API. Never show a
-    // generic S-3XL list for products that do not have those size variants.
-    const supportedSizeOrder = ['S', 'M', 'L', 'XL', 'XXL', '3XL'];
-    final foundSizes = <String>{};
-    void addSize(dynamic value) {
-      final raw = _nameOf(value).toUpperCase().replaceAll(' ', '');
-      if (supportedSizeOrder.contains(raw)) foundSizes.add(raw);
-    }
-    final rawSizes = json['sizes'] ?? json['available_sizes'] ??
-        json['size_options'] ?? json['product_sizes'];
-    if (rawSizes is List) {
-      for (final value in rawSizes) addSize(value);
-    } else if (rawSizes is String) {
-      for (final value in rawSizes.split(RegExp(r'[,|/]'))) addSize(value);
-    }
-    if (rawVariations is List) {
-      for (final item in rawVariations) {
-        if (item is! Map) continue;
-        final attributeName = (item['attribute_name'] ?? item['attribute'] ??
-            item['type'] ?? item['name'] ?? item['title'] ?? '').toString().toLowerCase();
-        final values = item['values'] ?? item['options'];
-        if (attributeName.contains('size') || attributeName.contains('সাইজ')) {
-          if (values is List) {
-            for (final value in values) addSize(value);
-          }
-          addSize(item['value'] ?? item['size'] ?? item['attribute_value']);
-        }
-        addSize(item['size']);
-      }
-    }
-    final rawSkuVariants = json['variants'] ?? json['product_variants'] ?? json['skus'];
-    if (rawSkuVariants is List) {
-      for (final item in rawSkuVariants) {
-        if (item is Map) addSize(item['size'] ?? item['size_name']);
-      }
-    }
-    final sizes = supportedSizeOrder.where(foundSizes.contains).toList();
 
     return Product(
       id: int.tryParse((json['id'] ?? '').toString()) ?? 0,
@@ -272,12 +125,6 @@ class Product {
       stock: int.tryParse((json['stock_quantity'] ?? json['current_stock'] ?? json['stock'] ?? 0).toString()) ?? 0,
       rating: _number(json['average_rating'] ?? json['rating']),
       subcategory: subcategory,
-      subsubcategory: subsubcategory,
-      source: (json['source'] ?? json['product_source'] ?? 'own').toString().toLowerCase(),
-      galleryImages: galleryImages,
-      variationImages: variationImages,
-      sizes: sizes,
-      reviewCount: int.tryParse((json['reviews_count'] ?? json['review_count'] ?? json['total_reviews'] ?? 0).toString()) ?? 0,
     );
   }
 }
@@ -328,124 +175,6 @@ class ProductApiService {
   }
 }
 
-
-
-class ShippingMethod {
-  final String name;
-  final double fee;
-  final String deliveryTime;
-  final String currency;
-
-  const ShippingMethod({
-    required this.name,
-    required this.fee,
-    required this.deliveryTime,
-    this.currency = 'BDT',
-  });
-}
-
-class ProductShippingResult {
-  final String source;
-  final bool available;
-  final List<ShippingMethod> methods;
-  final String message;
-
-  const ProductShippingResult({
-    required this.source,
-    required this.available,
-    required this.methods,
-    this.message = '',
-  });
-}
-
-class ShippingApiService {
-  static const String baseUrl = 'https://yourchoices.shop/api/v1';
-
-  static double _number(dynamic value) {
-    if (value is num) return value.toDouble();
-    return double.tryParse(value?.toString() ?? '') ?? 0;
-  }
-
-  static Future<ProductShippingResult> fetch({
-    required int productId,
-    required int quantity,
-  }) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
-    try {
-      final uri = Uri.parse('$baseUrl/products/$productId/shipping').replace(
-        queryParameters: {
-          'quantity': '$quantity',
-          'country': 'BD',
-        },
-      );
-      final request = await client.getUrl(uri).timeout(const Duration(seconds: 25));
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      final response = await request.close().timeout(const Duration(seconds: 30));
-      final body = await response.transform(utf8.decoder).join();
-      dynamic decoded;
-      try {
-        decoded = jsonDecode(body);
-      } catch (_) {
-        throw Exception('Shipping API returned an invalid response.');
-      }
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        final message = decoded is Map
-            ? (decoded['message'] ?? 'Shipping request failed (${response.statusCode})').toString()
-            : 'Shipping request failed (${response.statusCode})';
-        throw Exception(message);
-      }
-      if (decoded is! Map || decoded['success'] != true) {
-        throw Exception(decoded is Map
-            ? (decoded['message'] ?? 'Shipping information could not be loaded.').toString()
-            : 'Shipping information could not be loaded.');
-      }
-
-      final source = (decoded['source'] ?? 'own').toString().toLowerCase();
-      final rawShipping = decoded['shipping'];
-      final shipping = rawShipping is Map
-          ? Map<String, dynamic>.from(rawShipping)
-          : <String, dynamic>{};
-      final methods = <ShippingMethod>[];
-      final rawOptions = shipping['options'] ?? shipping['methods'] ?? decoded['shipping_options'] ?? decoded['options'] ?? decoded['methods'];
-
-      if (rawOptions is List) {
-        for (final raw in rawOptions) {
-          if (raw is! Map) continue;
-          final option = Map<String, dynamic>.from(raw);
-          final name = (option['name'] ?? option['logisticName'] ?? option['logistic_name'] ?? option['method'] ?? option['method_name'] ?? option['title'] ?? 'Delivery').toString();
-          final fee = _number(option['fee_bdt'] ?? option['shipping_fee_bdt'] ?? option['shipping_fee'] ?? option['delivery_fee'] ?? option['price_bdt'] ?? option['fee'] ?? option['price'] ?? option['totalPostageFee'] ?? option['logisticPrice']);
-          final time = (option['aging'] ?? option['logisticAging'] ?? option['delivery_time'] ?? option['estimated_delivery'] ?? option['delivery_days'] ?? option['time'] ?? '').toString();
-          final currency = (option['currency'] ?? (option.containsKey('fee_bdt') ? 'BDT' : 'BDT')).toString();
-          methods.add(ShippingMethod(name: name, fee: fee, deliveryTime: time, currency: currency));
-        }
-      }
-
-      // Own-product delivery fees are returned by the same Laravel shipping endpoint.
-      if (methods.isEmpty && (shipping.containsKey('inside_dhaka') || shipping.containsKey('outside_dhaka'))) {
-        methods.add(ShippingMethod(
-          name: 'Inside Dhaka',
-          fee: _number(shipping['inside_dhaka']),
-          deliveryTime: (shipping['inside_dhaka_delivery_time'] ?? shipping['delivery_time'] ?? '').toString(),
-        ));
-        methods.add(ShippingMethod(
-          name: 'Outside Dhaka',
-          fee: _number(shipping['outside_dhaka']),
-          deliveryTime: (shipping['outside_dhaka_delivery_time'] ?? shipping['delivery_time'] ?? '').toString(),
-        ));
-      }
-
-      final available = shipping['available'] == true || methods.isNotEmpty;
-      return ProductShippingResult(
-        source: source,
-        available: available,
-        methods: methods,
-        message: (shipping['message'] ?? decoded['message'] ?? '').toString(),
-      );
-    } finally {
-      client.close(force: true);
-    }
-  }
-}
 
 class AuthApiService {
   static const String baseUrl = 'https://yourchoices.shop/api/v1';
@@ -585,129 +314,17 @@ class CartItem {
   final Product product;
   final String variation;
   int quantity;
-  final String shippingMethodName;
-  final double shippingFee;
-  final String shippingEta;
-  final String shippingCurrency;
-
-  CartItem(this.product, String variationText, this.quantity)
-      : shippingMethodName = _extract(variationText, r'Shipping: (.*?) / Fee:'),
-        shippingFee = double.tryParse(_extract(variationText, r'/ Fee: ([0-9]+(?:\.[0-9]+)?)') ) ?? 0,
-        shippingEta = _extract(variationText, r'/ ETA: (.*?) / Currency:'),
-        shippingCurrency = _extract(variationText, r'/ Currency: ([A-Z]{3})'),
-        variation = _cleanVariation(variationText);
-
-  static String _extract(String value, String pattern) =>
-      RegExp(pattern).firstMatch(value)?.group(1)?.trim() ?? '';
-  static String _cleanVariation(String value) => value
-      .replaceAll(RegExp(r' / Shipping: .*$', dotAll: true), '')
-      .trim();
-  CartItem copy() => CartItem(product, variation +
-      (shippingMethodName.isEmpty ? '' : ' / Shipping: $shippingMethodName / Fee: $shippingFee / ETA: $shippingEta / Currency: $shippingCurrency'), quantity);
+  CartItem(this.product, this.variation, this.quantity);
+  CartItem copy() => CartItem(product, variation, quantity);
 }
 
 class ShopOrder {
-  final String id, date, address, status, payment, delivery, note, source;
+  final String id, date, address, status, payment, delivery, note;
   final double total;
   final List<String> items;
   ShopOrder({required this.id, required this.date, required this.address,
-    required this.status, required this.payment, required this.delivery, required this.note, required this.total, required this.source,
+    required this.status, required this.payment, required this.delivery, required this.note, required this.total,
     required this.items});
-}
-
-class YourChoicesIntro extends StatefulWidget {
-  final VoidCallback onFinished;
-  const YourChoicesIntro({super.key, required this.onFinished});
-
-  @override
-  State<YourChoicesIntro> createState() => _YourChoicesIntroState();
-}
-
-class _YourChoicesIntroState extends State<YourChoicesIntro> {
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) widget.onFinished();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: black,
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF090909), Color(0xFF19150A), Color(0xFF090909)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Spacer(),
-                  Container(
-                    width: 94,
-                    height: 94,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: gold, width: 1.5),
-                      color: panel,
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x44D4AF37), blurRadius: 28, spreadRadius: 2),
-                      ],
-                    ),
-                    alignment: Alignment.center,
-                    child: ClipOval(
-                      child: Image.asset(
-                        'assets/your_choices_logo.png',
-                        width: 82,
-                        height: 82,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.shopping_bag_outlined, color: lightGold, size: 48),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 26),
-                  const Text(
-                    'Your Choices',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: lightGold, fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: 1.1),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Shop Smart- Live Better',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.w500, letterSpacing: .4),
-                  ),
-                  const SizedBox(height: 42),
-                  const SizedBox(height: 30),
-                  const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: gold),
-                  ),
-                  const Spacer(),
-                  Container(width: 54, height: 1, color: gold.withOpacity(.75)),
-                  const SizedBox(height: 10),
-                  const Text('Ahammed Rayhan & Mojammel Emon', textAlign: TextAlign.center,
-                    style: TextStyle(color: lightGold, fontSize: 10, fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 8),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class YourChoicesApp extends StatefulWidget {
@@ -717,7 +334,6 @@ class YourChoicesApp extends StatefulWidget {
 class _YourChoicesAppState extends State<YourChoicesApp> {
   // The app-level navigator is used by callbacks originating below MaterialApp.
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  bool _introFinished = false;
   bool loggedIn=false;
   String customerName='',customerEmail='',phone='';
   final List<CartItem> cart=[];
@@ -790,37 +406,12 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
           defaultAddress=a;
         }),
         onPlaceOrder:(address,note,total,payment,delivery)=>setState(() {
-          // One checkout is split into separate source-specific order records.
-          String sourceKey(String raw) {
-            final value = raw.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
-            if (value.contains('cj')) return 'CJ Dropshipping';
-            if (value.contains('ali')) return 'AliExpress';
-            return 'Own Product';
-          }
-          final groups = <String, List<CartItem>>{};
-          for (final item in checkoutItems) {
-            final key = sourceKey(item.product.source);
-            groups.putIfAbsent(key, () => <CartItem>[]).add(item);
-          }
-          var sequence = 0;
-          for (final entry in groups.entries) {
-            sequence++;
-            final sourceItems = entry.value;
-            final sourceSubtotal = sourceItems.fold<double>(0, (sum, item) => sum + item.product.price * item.quantity);
-            final sourceShipping = sourceItems.fold<double>(0, (sum, item) => sum + item.shippingFee);
-            final sourceDelivery = sourceItems.map((item) => item.shippingMethodName.isEmpty
-                ? 'Shipping not selected for ${item.product.name}'
-                : '${item.product.name}: ${item.shippingMethodName} (৳${item.shippingFee.toStringAsFixed(2)})${item.shippingEta.isEmpty ? '' : ' • ${item.shippingEta}'}')
-                .join(' | ');
-            orders.insert(0,ShopOrder(
-              id:'YC${DateTime.now().millisecondsSinceEpoch}-$sequence',
-              date:DateTime.now().toString().substring(0,16),
-              address:address,status:'Pending',payment:payment,
-              delivery: sourceDelivery,
-              note:note,total:sourceSubtotal + sourceShipping,source:entry.key,
-              items:sourceItems.map((e)=>'${e.product.name} (${e.variation}) × ${e.quantity}').toList(),
-            ));
-          }
+          orders.insert(0,ShopOrder(
+            id:'YC${DateTime.now().millisecondsSinceEpoch}',
+            date:DateTime.now().toString().substring(0,16),
+            address:address,status:'Pending',payment:payment,delivery:delivery,note:note,total:total,
+            items:checkoutItems.map((e)=>'${e.product.name} (${e.variation}) × ${e.quantity}').toList(),
+          ));
           if(fromCart)cart.clear();
         }),
       )));
@@ -836,9 +427,7 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
       colorScheme:const ColorScheme.dark(primary:gold,secondary:lightGold,surface:panel),
       appBarTheme:const AppBarTheme(backgroundColor:black,foregroundColor:gold,elevation:0),
       useMaterial3:true),
-    home: !_introFinished
-        ? YourChoicesIntro(onFinished: () { if (mounted) setState(() => _introFinished = true); })
-        : StorePage(
+    home:StorePage(
       loggedIn:loggedIn,customerName:customerName,customerEmail:customerEmail,
       phone:phone,cart:cart,cartCount:cartCount,wishlist:wishlist,orders:orders,
       onAdd:addToCart,onQty:changeQty,onWishlist:toggleWishlist,onLogin:requestLogin,
@@ -872,28 +461,11 @@ class _StorePageState extends State<StorePage> {
   String? _productError;
   int _currentPage = 0;
   int _lastPage = 1;
-  final ScrollController _homeScrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _homeScrollController.addListener(_onHomeScroll);
     _loadProducts(reset: true);
-  }
-
-  void _onHomeScroll() {
-    if (!_homeScrollController.hasClients || _isLoadingProducts || _isLoadingMore) return;
-    final position = _homeScrollController.position;
-    if (position.maxScrollExtent - position.pixels <= 420 && _currentPage < _lastPage) {
-      _loadProducts();
-    }
-  }
-
-  @override
-  void dispose() {
-    _homeScrollController.removeListener(_onHomeScroll);
-    _homeScrollController.dispose();
-    super.dispose();
   }
 
   Future<void> _loadProducts({bool reset = false}) async {
@@ -914,16 +486,11 @@ class _StorePageState extends State<StorePage> {
       final result = await ProductApiService.fetchPage(requestedPage);
       if (!mounted) return;
       setState(() {
-        if (reset) {
-          _products.clear();
-          _currentPage = 0;
-        }
+        if (reset) _products.clear();
         final existingIds = _products.map((p) => p.id).toSet();
-        for (final product in result.products) {
-          if (existingIds.add(product.id)) _products.add(product);
-        }
+        _products.addAll(result.products.where((p) => !existingIds.contains(p.id)));
         _currentPage = result.currentPage;
-        _lastPage = result.lastPage < result.currentPage ? result.currentPage : result.lastPage;
+        _lastPage = result.lastPage;
         _productError = null;
       });
     } catch (error) {
@@ -937,7 +504,7 @@ class _StorePageState extends State<StorePage> {
   }
 
   int tab=0;
-  String category='All', search='', subcategory='', subsubcategory='';
+  String category='All', search='', subcategory='';
   double maxPrice=5000;
 
   void goTab(int value) => setState(()=>tab=value);
@@ -1045,10 +612,9 @@ class _StorePageState extends State<StorePage> {
   Widget homePage() {
     final shown=_products.where((p)=>(category=='All'||p.category==category)&&
       (subcategory.isEmpty || p.subcategory==subcategory)&&
-      (subsubcategory.isEmpty || p.subsubcategory==subsubcategory)&&
       (search.isEmpty || p.name.toLowerCase().contains(search.toLowerCase()) || p.category.toLowerCase().contains(search.toLowerCase()) || p.subcategory.toLowerCase().contains(search.toLowerCase()) || p.variations.any((v)=>v.toLowerCase().contains(search.toLowerCase()))) && p.price<=maxPrice).toList();
     final topProducts = shown;
-    return Container(color:Colors.white, child:RefreshIndicator(onRefresh:()=>_loadProducts(reset:true), child:ListView(controller:_homeScrollController,physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.only(bottom:18), children:[
+    return Container(color:Colors.white, child:RefreshIndicator(onRefresh:()=>_loadProducts(reset:true), child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.only(bottom:18), children:[
       SizedBox(height:225, child:Stack(children:[
         PageView.builder(itemCount:_homeSlides.length,itemBuilder:(context,index)=>Stack(fit:StackFit.expand,children:[
           _homeImage(_homeSlides[index]),
@@ -1084,48 +650,18 @@ class _StorePageState extends State<StorePage> {
       if (_isLoadingProducts && _products.isEmpty) const Padding(padding:EdgeInsets.all(24),child:Center(child:CircularProgressIndicator(color:gold))),
       if (_productError != null && _products.isEmpty) Padding(padding:const EdgeInsets.all(18),child:Column(children:[Text('পণ্য লোড করা যায়নি: $_productError',style:const TextStyle(color:Colors.red)),const SizedBox(height:8),ElevatedButton(onPressed:()=>_loadProducts(reset:true),child:const Text('আবার চেষ্টা করুন'))])),
       if (_isLoadingMore) const Padding(padding:EdgeInsets.all(18),child:Center(child:CircularProgressIndicator(color:gold))),
-      if (_productError != null && _products.isNotEmpty) Padding(padding:const EdgeInsets.all(12),child:Column(children:[Text(_productError!,style:const TextStyle(color:Colors.red,fontSize:12)),TextButton(onPressed:()=>_loadProducts(),child:Text(tr('পরের পেজ আবার লোড করুন','Retry loading next page')))])),
-      if (!_isLoadingMore && _currentPage >= _lastPage && _products.isNotEmpty) Padding(padding:const EdgeInsets.all(12),child:Center(child:Text(tr('সব পণ্য দেখানো হয়েছে','All products loaded'),style:const TextStyle(color:Colors.black54,fontSize:11)))),
       const ShopFooter(),
     ]))); 
   }
 
-  Widget _quickCategory(IconData icon,String label,String filter) => GestureDetector(onTap:(){setState((){category=filter=='All'?'All':filter;subcategory='';subsubcategory='';});goTab(0);},child:SizedBox(width:68,child:Column(children:[Container(width:52,height:52,decoration:BoxDecoration(color:black,shape:BoxShape.circle,border:Border.all(color:gold,width:2),boxShadow:[BoxShadow(color:gold.withOpacity(.25),blurRadius:6)]),child:Icon(icon,color:gold,size:27)),const SizedBox(height:5),Text(label,style:const TextStyle(color:Colors.black,fontSize:10,fontWeight:FontWeight.w600),textAlign:TextAlign.center,maxLines:1)])));
+  Widget _quickCategory(IconData icon,String label,String filter) => GestureDetector(onTap:(){setState((){category=filter=='All'?'All':filter;subcategory='';});goTab(0);},child:SizedBox(width:68,child:Column(children:[Container(width:52,height:52,decoration:BoxDecoration(color:black,shape:BoxShape.circle,border:Border.all(color:gold,width:2),boxShadow:[BoxShadow(color:gold.withOpacity(.25),blurRadius:6)]),child:Icon(icon,color:gold,size:27)),const SizedBox(height:5),Text(label,style:const TextStyle(color:Colors.black,fontSize:10,fontWeight:FontWeight.w600),textAlign:TextAlign.center,maxLines:1)])));
 
-  IconData _categoryIcon(String c){switch(c){case 'Fashion':return Icons.checkroom;case 'Electronics':return Icons.devices;case 'Mobile Accessories':return Icons.phone_android;case 'Beauty & Cosmetics':return Icons.face_retouching_natural;case 'Automobile & Motorcycle':return Icons.two_wheeler;case 'Watches':return Icons.watch;case 'Home & Living':return Icons.chair_alt;default:return Icons.pets;}}
-  String _categoryLabel(String c){const bn={'Fashion':'ফ্যাশন','Electronics':'ইলেকট্রনিক্স','Mobile Accessories':'মোবাইল এক্সেসরিজ','Beauty & Cosmetics':'বিউটি ও কসমেটিকস','Automobile & Motorcycle':'অটোমোবাইল ও মোটরসাইকেল','Pet Products':'পেট প্রোডাক্টস','Watches':'ঘড়ি','Home & Living':'হোম ও লিভিং'};return isBangla.value?(bn[c]??c):c;}
-  String _subLabel(String s){const bn={"Men's Fashion":'পুরুষদের ফ্যাশন',"Women's Fashion":'নারীদের ফ্যাশন','Kids Fashion':'শিশুদের ফ্যাশন','Men Clothing':'পুরুষদের পোশাক','Women Clothing':'নারীদের পোশাক','Men Shoes':'পুরুষদের জুতা','Women Shoes':'নারীদের জুতা','Men Bags':'পুরুষদের ব্যাগ','Women Bags':'নারীদের ব্যাগ','Men Accessories':'পুরুষদের এক্সেসরিজ','Women Accessories':'নারীদের এক্সেসরিজ','Mobile Phones & Tablets':'মোবাইল ও ট্যাবলেট','Computers & Accessories':'কম্পিউটার ও এক্সেসরিজ','Audio Devices':'অডিও ডিভাইস','Smart Gadgets':'স্মার্ট গ্যাজেট','Phone Protection':'ফোন প্রোটেকশন','Charging':'চার্জিং','Mobile Gadgets':'মোবাইল গ্যাজেট','Skincare':'স্কিনকেয়ার','Makeup':'মেকআপ','Hair Care':'হেয়ার কেয়ার','Car Accessories':'গাড়ির এক্সেসরিজ','Motorcycle Accessories':'মোটরসাইকেল এক্সেসরিজ','Home Decor':'হোম ডেকর','Kitchen & Dining':'কিচেন ও ডাইনিং','Furniture & Storage':'ফার্নিচার ও স্টোরেজ'};return isBangla.value?(bn[s]??s):s;}
+  List<String> _subcategoriesFor(String main)=>shopCategories[main]??const [];
+  IconData _categoryIcon(String c){switch(c){case 'Fashion':return Icons.checkroom;case 'Electronics':return Icons.devices;case 'Mobile Accessories':return Icons.phone_android;case 'Beauty & Cosmetics':return Icons.face_retouching_natural;case 'Automobile & Motorcycle':return Icons.two_wheeler;default:return Icons.pets;}}
+  String _categoryLabel(String c){const bn={'Fashion':'ফ্যাশন','Electronics':'ইলেকট্রনিক্স','Mobile Accessories':'মোবাইল এক্সেসরিজ','Beauty & Cosmetics':'বিউটি ও কসমেটিকস','Automobile & Motorcycle':'অটোমোবাইল ও মোটরসাইকেল','Pet Products':'পেট প্রোডাক্টস'};return isBangla.value?(bn[c]??c):c;}
+  String _subLabel(String s){const bn={'Men\'s Fashion':'পুরুষদের ফ্যাশন','Women\'s Fashion':'নারীদের ফ্যাশন','Shoes':'জুতা','Bags':'ব্যাগ','Smart Watch':'স্মার্ট ওয়াচ','Earbuds':'ইয়ারবাডস','Chargers':'চার্জার','Gadgets':'গ্যাজেট','Phone Covers':'ফোন কভার','Power Banks':'পাওয়ার ব্যাংক','Cables':'কেবল','Skincare':'ত্বকের যত্ন','Makeup':'মেকআপ','Hair Care':'চুলের যত্ন','Bike Accessories':'বাইকের এক্সেসরিজ','Car Accessories':'গাড়ির এক্সেসরিজ','Pet Toys':'পোষা প্রাণীর খেলনা','Collars':'কলার','Feeding Accessories':'খাবারের সরঞ্জাম'};return isBangla.value?(bn[s]??s):s;}
 
-  void _selectCategory(String parent, String child, [String leaf='']) {
-    setState(() { category=parent; subcategory=child; subsubcategory=leaf; });
-    goTab(0);
-  }
-
-  Widget categoriesPage()=>ListView(padding:const EdgeInsets.all(14),children:[
-    SectionTitle(tr('সকল ক্যাটাগরি','All Categories')),
-    const SizedBox(height:6),
-    Text(tr('মূল ক্যাটাগরি থেকে সাব-ক্যাটাগরি ও সাব-সাব-ক্যাটাগরি বেছে নিন।','Browse parent categories, subcategories and sub-subcategories.'),style:const TextStyle(color:Colors.black54,fontSize:12)),
-    const SizedBox(height:10),
-    ...shopCategoryTree.entries.map((entry)=>Card(color:panel,child:ExpansionTile(
-      iconColor:gold,collapsedIconColor:gold,
-      leading:Icon(_categoryIcon(entry.key),color:gold),
-      title:Text(_categoryLabel(entry.key),style:const TextStyle(fontWeight:FontWeight.bold)),
-      children:[
-        ListTile(dense:true,contentPadding:const EdgeInsets.only(left:24,right:16),title:Text(tr('সব ${_categoryLabel(entry.key)} পণ্য','All ${entry.key} products'),style:const TextStyle(color:lightGold)),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:13),onTap:(){setState(()=>category=entry.key);setState(()=>subcategory='');setState(()=>subsubcategory='');goTab(0);}),
-        ...entry.value.entries.map((subEntry)=>ExpansionTile(
-        tilePadding:const EdgeInsets.only(left:18,right:14),
-        iconColor:lightGold,collapsedIconColor:lightGold,
-        title:Text(_subLabel(subEntry.key),style:const TextStyle(color:cream,fontWeight:FontWeight.w600)),
-        onExpansionChanged:(expanded){},
-        children:[
-          ListTile(dense:true,contentPadding:const EdgeInsets.only(left:42,right:16),title:Text(tr('সব ${_subLabel(subEntry.key)}','All ${subEntry.key}'),style:const TextStyle(color:lightGold)),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:13),onTap:()=>_selectCategory(entry.key,subEntry.key)),
-          ...subEntry.value.map((leaf)=>ListTile(dense:true,contentPadding:const EdgeInsets.only(left:54,right:16),title:Text('•  ${_subLabel(leaf)}',style:const TextStyle(color:cream,fontSize:13)),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:12),onTap:()=>_selectCategory(entry.key,subEntry.key,leaf))),
-        ],
-      )).toList(),
-      ],
-    ))),
-    const SizedBox(height:20),const ShopFooter(),
-  ]);
+  Widget categoriesPage()=>ListView(padding:const EdgeInsets.all(14),children:[SectionTitle(tr('সকল ক্যাটাগরি','All Categories')),const SizedBox(height:10),...shopCategories.entries.map((entry)=>Card(color:panel,child:ExpansionTile(iconColor:gold,collapsedIconColor:gold,leading:Icon(_categoryIcon(entry.key),color:gold),title:Text(_categoryLabel(entry.key),style:const TextStyle(fontWeight:FontWeight.bold)),children:entry.value.map((sub)=>ListTile(dense:true,title:Text('•  ${_subLabel(sub)}'),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:14),onTap:(){setState((){category=entry.key;subcategory=sub;});goTab(0);})).toList()))),const SizedBox(height:20),const ShopFooter()]);
 
   Widget offersPage(){final deals=_products.where((p)=>p.oldPrice>p.price).toList();return ListView(padding:const EdgeInsets.all(14),children:[SectionTitle(tr('বিশেষ অফার','Special Offers')),const SizedBox(height:8),Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:gold)),child:Text(tr('ওয়েবসাইটের বর্তমান পণ্যের অফার।','Offers on products currently listed on our website.'),style:const TextStyle(color:lightGold))),const SizedBox(height:12),...deals.map((p)=>ListTile(tileColor:panel,leading:SizedBox(width:52,height:52,child:ProductImage(url:p.image,fit:BoxFit.cover)),title:Text(p.name),subtitle:Text('৳${p.price.toStringAsFixed(0)}  •  ৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:gold)),trailing:Text('${((p.oldPrice-p.price)/p.oldPrice*100).round()}% OFF',style:const TextStyle(color:lightGold)),onTap:()=>openDetails(p))),const ShopFooter()]);}
 
@@ -1187,298 +723,44 @@ class ProductDetailsPage extends StatefulWidget {
   @override State<ProductDetailsPage>createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage> {
-  late String variation; String selectedSize=''; int quantity=1; late bool favorite;
-  int selectedGalleryIndex = 0;
-  String? selectedColorImage;
-  bool _loadingShipping=false;
-  ProductShippingResult? _shippingResult;
-  String? _shippingError;
-  int _shippingRequestNumber = 0;
-  int _selectedShippingIndex = -1;
-  bool _showAllShippingMethods = false;
-
-  ShippingMethod? get _selectedShippingMethod {
-    final methods = _shippingResult?.methods ?? const <ShippingMethod>[];
-    if (methods.isEmpty || _selectedShippingIndex < 0 || _selectedShippingIndex >= methods.length) return null;
-    return methods[_selectedShippingIndex];
-  }
-
-  bool _canPurchase() {
-    if (_loadingShipping || _selectedShippingMethod == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        tr('অর্ডারের আগে API থেকে একটি শিপিং মেথড নির্বাচন করুন।','Please load and select a shipping method before ordering.'),
-      )));
-      return false;
-    }
-    return true;
-  }
-
-  @override void initState(){
-    super.initState();
-    variation=widget.product.variations.isNotEmpty ? widget.product.variations.first : 'Default';
-    selectedSize=widget.product.sizes.isNotEmpty ? widget.product.sizes.first : '';
-    favorite=widget.isFavorite;
-    _loadShipping();
-  }
-
-  Future<void> _loadShipping() async {
-    final requestNumber = ++_shippingRequestNumber;
-    setState(() { _loadingShipping=true; _shippingError=null; });
-    try {
-      final result=await ShippingApiService.fetch(productId:widget.product.id,quantity:quantity);
-      if(!mounted || requestNumber != _shippingRequestNumber)return;
-      setState(() {
-        _shippingResult=result;
-        _selectedShippingIndex=-1;
-        _showAllShippingMethods=false;
-      });
-    } catch(error) {
-      if(!mounted || requestNumber != _shippingRequestNumber)return;
-      setState(()=>_shippingError=error.toString().replaceFirst('Exception: ',''));
-    } finally {
-      if(mounted && requestNumber == _shippingRequestNumber)setState(()=>_loadingShipping=false);
-    }
-  }
-
-  Widget _shippingPanel() {
-    final methods = _shippingResult?.methods ?? const <ShippingMethod>[];
-    final hasMethods = !_loadingShipping && _shippingError == null && methods.isNotEmpty;
-    final selectedIndex = (_selectedShippingIndex >= 0 && _selectedShippingIndex < methods.length) ? _selectedShippingIndex : -1;
-
-    Widget methodTile(int index, {bool compact = false}) {
-      final method = methods[index];
-      final selected = selectedIndex == index;
-      return InkWell(
-        onTap: () => setState(() => _selectedShippingIndex = index),
-        borderRadius: BorderRadius.circular(9),
-        child: Container(
-          margin: EdgeInsets.only(top: compact ? 0 : 6),
-          padding: EdgeInsets.symmetric(horizontal: 9, vertical: compact ? 7 : 8),
-          decoration: BoxDecoration(
-            color: selected ? gold.withOpacity(.10) : black,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: selected ? gold : Colors.white12),
-          ),
-          child: Row(children: [
-            Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
-                color: selected ? gold : Colors.white54, size: 17),
-            const SizedBox(width: 7),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(method.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: cream, fontSize: 12, fontWeight: FontWeight.w600)),
-              if (method.deliveryTime.isNotEmpty)
-                Text('${tr('ডেলিভারি সময়','Delivery time')}: ${method.deliveryTime}',
-                    style: const TextStyle(color: Colors.white60, fontSize: 10)),
-            ])),
-            const SizedBox(width: 6),
-            Text(method.fee <= 0 ? tr('ফ্রি','Free') : '৳${method.fee.toStringAsFixed(0)}',
-                style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
-          ]),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: panel,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: gold.withOpacity(.30)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Icon(Icons.local_shipping_outlined, color: gold, size: 17),
-          const SizedBox(width: 6),
-          Expanded(child: Text(tr('শিপিং মেথড','Shipping method'),
-              style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold))),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-            padding: EdgeInsets.zero,
-            onPressed: _loadingShipping ? null : _loadShipping,
-            icon: const Icon(Icons.refresh, color: lightGold, size: 17),
-            tooltip: tr('আবার চেষ্টা করুন','Refresh'),
-          ),
-        ]),
-        if (_loadingShipping)
-          const Padding(padding: EdgeInsets.all(7), child: Center(child: SizedBox(
-              width: 18, height: 18, child: CircularProgressIndicator(color: gold, strokeWidth: 2)))),
-        if (!_loadingShipping && _shippingError != null) ...[
-          Text(_shippingError!, style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
-          TextButton(onPressed: _loadShipping, child: Text(tr('আবার চেষ্টা করুন','Try again'))),
-        ],
-        if (!_loadingShipping && _shippingError == null && !hasMethods)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Text(
-            _shippingResult?.message.isNotEmpty == true
-                ? _shippingResult!.message
-                : tr('এই পণ্যের শিপিং তথ্য এখন API থেকে পাওয়া যাচ্ছে না।','Shipping information is not currently available from the API.'),
-            style: const TextStyle(color: Colors.white70, fontSize: 11),
-          )),
-        if (hasMethods) ...[
-          if (selectedIndex >= 0) methodTile(selectedIndex, compact: true),
-          if (selectedIndex < 0 || methods.length > 1)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  foregroundColor: lightGold,
-                ),
-                onPressed: () => setState(() => _showAllShippingMethods = !_showAllShippingMethods),
-                icon: Icon(_showAllShippingMethods ? Icons.expand_less : Icons.check_box_outlined, size: 15),
-                label: Text(
-                  _showAllShippingMethods
-                      ? tr('কম দেখান','Show less')
-                      : (selectedIndex < 0 ? tr('শিপিং মেথড বেছে নিন','Choose a shipping method') : tr('অন্যান্য ${methods.length - 1}টি মেথড বেছে নিন','Choose ${methods.length - 1} other methods')),
-                  style: const TextStyle(fontSize: 10),
-                ),
-              ),
-            ),
-          if (_showAllShippingMethods || selectedIndex < 0)
-            ...List.generate(methods.length, (i) => i)
-                .where((i) => i != selectedIndex)
-                .map((i) => methodTile(i)),
-          if (_shippingResult != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(tr('বাংলাদেশে ডেলিভারি', 'Delivery in Bangladesh'), style: const TextStyle(color: Colors.white38, fontSize: 9)),
-            ),
-        ],
-      ]),
-    );
-  }
-
+  late String variation; String selectedSize='M'; int quantity=1; late bool favorite;
+  @override void initState(){super.initState();variation=widget.product.variations.first;favorite=widget.isFavorite;}
   @override Widget build(BuildContext context) {
-    final p = widget.product;
-    final related = widget.allProducts.where((x) => x.category == p.category && x.id != p.id).toList();
-    final images = p.galleryImages.isNotEmpty ? p.galleryImages : <String>[p.image];
-    final safeIndex = selectedGalleryIndex.clamp(0, images.length - 1).toInt();
-    final selectedImage = selectedColorImage ?? images[safeIndex];
-    final colors = p.variationImages.keys.toList();
-    final sizeOptions = p.sizes;
-
-    Widget compactChoice(String label, bool selected, VoidCallback onTap) => InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(7),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? gold.withOpacity(.16) : black,
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(color: selected ? gold : Colors.white24),
-        ),
-        child: Text(label, style: TextStyle(color: selected ? lightGold : cream, fontSize: 10, fontWeight: selected ? FontWeight.bold : FontWeight.normal)),
-      ),
-    );
-
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 46,
-        title: Text(tr('প্রোডাক্ট ডিটেইলস', 'Product Details'), style: const TextStyle(fontSize: 16)),
-        actions: [
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            onPressed: () => setState(() { favorite = !favorite; widget.onWishlist(); }),
-            icon: Icon(favorite ? Icons.favorite : Icons.favorite_border, color: gold, size: 20),
-          ),
-        ],
-      ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        final gap = constraints.maxHeight < 720 ? 5.0 : 8.0;
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(12, 7, 12, 16),
-          children: [
-            // Main product photo. Gallery selection is independent from color selection.
-            Container(
-              height: constraints.maxHeight < 720 ? 190 : 220,
-              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: gold.withOpacity(.3))),
-              child: ClipRRect(borderRadius: BorderRadius.circular(11), child: ProductImage(url: selectedImage, fit: BoxFit.contain)),
-            ),
-            if (images.length > 1) ...[
-              const SizedBox(height: 5),
-              SizedBox(
-                height: 54,
-                child: ListView(scrollDirection: Axis.horizontal, children: List.generate(images.length, (i) =>
-                  GestureDetector(
-                    onTap: () => setState(() { selectedGalleryIndex = i; selectedColorImage = null; }),
-                    child: Container(
-                      width: 52, margin: const EdgeInsets.only(right: 7), padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(color: black, borderRadius: BorderRadius.circular(7), border: Border.all(color: selectedColorImage == null && safeIndex == i ? gold : Colors.white24)),
-                      child: ClipRRect(borderRadius: BorderRadius.circular(5), child: ProductImage(url: images[i], fit: BoxFit.cover)),
-                    ),
-                  )),),
-              ),
-            ],
-            SizedBox(height: gap),
-            Text(p.name, style: const TextStyle(color: cream, fontSize: 15, height: 1.2, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-              Text('৳${p.price.toStringAsFixed(0)}', style: const TextStyle(color: lightGold, fontSize: 19, fontWeight: FontWeight.bold)),
-              if (p.oldPrice > p.price) Text('৳${p.oldPrice.toStringAsFixed(0)}', style: const TextStyle(color: Colors.white54, fontSize: 11, decoration: TextDecoration.lineThrough)),
-              if (p.oldPrice > p.price) Text('${((p.oldPrice - p.price) / p.oldPrice * 100).round()}% OFF', style: const TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.bold)),
-            ]),
-            const SizedBox(height: 4),
-            Row(children: [
-              Expanded(child: Row(children: [Icon(p.stock > 0 ? Icons.check_circle : Icons.cancel, color: p.stock > 0 ? Colors.green : Colors.redAccent, size: 13), const SizedBox(width: 4), Text(p.stock > 0 ? tr('স্টকে আছে', 'In Stock') : tr('স্টক নেই', 'Out of Stock'), style: const TextStyle(color: lightGold, fontSize: 10))])),
-              const Icon(Icons.star, color: gold, size: 13), const SizedBox(width: 3),
-              Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} (${p.reviewCount} ${tr('রিভিউ', 'Reviews')})' : tr('রিভিউ নেই', 'No reviews'), style: const TextStyle(color: lightGold, fontSize: 10)),
-            ]),
-            if (colors.isNotEmpty) ...[
-              SizedBox(height: gap),
-              Text(tr('কালার নির্বাচন করুন', 'Select Color'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
-              // Compact color swatches: smaller than the independent gallery thumbnails.
-              SizedBox(height: 54, child: ListView(scrollDirection: Axis.horizontal, children: colors.map((colorName) {
-                final selected = variation == colorName;
-                final thumb = p.variationImages[colorName]!;
-                return GestureDetector(
-                  onTap: () => setState(() { variation = colorName; selectedColorImage = thumb; }),
-                  child: Container(width: 44, margin: const EdgeInsets.only(right: 6), padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? gold : Colors.white24, width: selected ? 1.2 : 0.8)),
-                    child: Column(children: [Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(4), child: ProductImage(url: thumb, fit: BoxFit.cover))), const SizedBox(height: 1), Text(colorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? lightGold : cream, fontSize: 7))]),
-                  ),
-                );
-              }).toList())),
-            ],
-            if (sizeOptions.isNotEmpty) ...[
-              SizedBox(height: gap),
-              Row(children: [Text(tr('সাইজ', 'Size'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)), const SizedBox(width: 8), Expanded(child: Wrap(spacing: 5, runSpacing: 4, children: sizeOptions.map((size) => compactChoice(size, selectedSize == size, () => setState(() => selectedSize = size))).toList()))]),
-            ],
-            SizedBox(height: gap),
-            _shippingPanel(),
-            SizedBox(height: gap),
-            Row(children: [
-              Text(tr('পরিমাণ', 'Quantity'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)), const Spacer(),
-              IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero, onPressed: quantity > 1 ? () { setState(() => quantity--); _loadShipping(); } : null, icon: const Icon(Icons.remove_circle_outline, color: gold, size: 19)),
-              Text('$quantity', style: const TextStyle(color: cream, fontSize: 13, fontWeight: FontWeight.bold)),
-              IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero, onPressed: quantity < p.stock ? () { setState(() => quantity++); _loadShipping(); } : null, icon: const Icon(Icons.add_circle_outline, color: gold, size: 19)),
-            ]),
-            SizedBox(height: gap),
-            Row(children: [
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('কার্টে যোগ করুন', 'ADD TO CART'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onAdd(p, '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(2)} / ETA: ${m.deliveryTime} / Currency: ${m.currency}', quantity); } : null))),
-              const SizedBox(width: 8),
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('এখনই কিনুন', 'BUY NOW'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onBuyNow(p, '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(2)} / ETA: ${m.deliveryTime} / Currency: ${m.currency}', quantity); } : null))),
-            ]),
-            SizedBox(height: gap),
-            Row(children: [Expanded(child: Text(tr('বিবরণ', 'Description'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold))), TextButton(
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 5), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              onPressed: () => showModalBottomSheet(context: context, backgroundColor: panel, isScrollControlled: true, builder: (ctx) => SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: SingleChildScrollView(child: Text(p.description.isEmpty ? tr('বিবরণ পাওয়া যায়নি', 'No description available') : p.description, style: const TextStyle(color: cream, height: 1.4)))))),
-              child: Text(tr('আরও দেখুন', 'View More'), style: const TextStyle(color: lightGold, fontSize: 10)),
-            )]),
-            if (p.description.isNotEmpty) Text(p.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 10, height: 1.25)),
-            SizedBox(height: gap),
-            Text(tr('কাস্টমার রিভিউ', 'Customer Reviews'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
-            Text(p.rating > 0 ? '★ ${p.rating.toStringAsFixed(1)}' : tr('এখনও কোনো রিভিউ নেই', 'No reviews yet'), style: const TextStyle(color: lightGold, fontSize: 10)),
-            if (related.isNotEmpty) ...[
-              SizedBox(height: gap), Text(tr('সম্পর্কিত পণ্য', 'Related Products'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
-              ...related.take(4).map((x) => ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: SizedBox(width: 42, height: 42, child: ProductImage(url: x.image, fit: BoxFit.cover)), title: Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontSize: 11)), subtitle: Text('৳${x.price.toStringAsFixed(0)}', style: const TextStyle(color: gold, fontSize: 10)), trailing: const Icon(Icons.arrow_forward_ios, color: gold, size: 13), onTap: () => widget.onOpenProduct(x))),
-            ],
-          ],
-        );
-      }),
-    );
+    final p=widget.product; final related=widget.allProducts.where((x)=>x.category==p.category&&x.id!=p.id).toList();
+    return Scaffold(appBar:AppBar(title:const Text('Product Details')),body:ListView(padding:const EdgeInsets.all(16),children:[
+      Container(height:250,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(20),border:Border.all(color:gold.withOpacity(.5))),clipBehavior:Clip.antiAlias,child:ProductImage(url:p.image,fit:BoxFit.contain)),
+      const SizedBox(height:15),Text(p.name,style:const TextStyle(fontSize:23,color:gold,fontWeight:FontWeight.bold)),
+      const SizedBox(height:8),Row(children:[Text('৳${p.price.toStringAsFixed(0)}',style:const TextStyle(fontSize:22,color:gold)),if(p.oldPrice>p.price)...[const SizedBox(width:10),Text('৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:Colors.grey,decoration:TextDecoration.lineThrough))]]),
+      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+        Row(children:[Icon(p.stock>0?Icons.check_circle:Icons.cancel,color:p.stock>0?Colors.green:Colors.red,size:14),const SizedBox(width:4),Text(p.stock>0?'In Stock':'Out of Stock',style:const TextStyle(color:lightGold,fontSize:12))]),
+        Row(children:[const Icon(Icons.star,color:gold,size:14),const SizedBox(width:3),Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} (Reviews)' : 'No reviews yet',style:const TextStyle(color:lightGold,fontSize:12))]),
+      ]),
+      const SizedBox(height:5),
+      Row(children:[const Icon(Icons.local_shipping_outlined,color:gold,size:14),const SizedBox(width:5),const Text('Estimated Delivery: 3–5 Business Days',style:TextStyle(color:Colors.grey,fontSize:11))]),
+      const SizedBox(height:18),const SectionTitle('Choose Variation'),
+      Wrap(spacing:8,children:p.variations.map((v)=>ChoiceChip(label:Text(v),selected:variation==v,selectedColor:gold,labelStyle:TextStyle(color:variation==v?black:cream),onSelected:(_)=>setState(()=>variation=v))).toList()),
+      if(p.category=='Fashion')... [const SizedBox(height:14),const SectionTitle('Choose Size'),Wrap(spacing:8,children:['S','M','L','XL','XXL','3XL'].map((size)=>ChoiceChip(label:Text(size),selected:selectedSize==size,selectedColor:gold,labelStyle:TextStyle(color:selectedSize==size?black:cream),onSelected:(_)=>setState(()=>selectedSize=size))).toList())],
+      const SizedBox(height:14),const SectionTitle('Quantity'),
+      Row(children:[IconButton(onPressed:()=>setState(()=>quantity=quantity>1?quantity-1:1),icon:const Icon(Icons.remove_circle_outline,color:gold)),Text('$quantity',style:const TextStyle(fontSize:18)),IconButton(onPressed:()=>setState(()=>quantity=quantity<p.stock?quantity+1:quantity),icon:const Icon(Icons.add_circle_outline,color:gold))]),
+      const SizedBox(height:10),
+      Row(children:[
+        Expanded(child:goldButton('Add to Cart',p.stock>0?()=>widget.onAdd(p,p.category=='Fashion'?'$variation / Size: $selectedSize':variation,quantity):null)),
+        const SizedBox(width:10),
+        Expanded(child:goldButton('BUY NOW',p.stock>0?()=>widget.onBuyNow(p,p.category=='Fashion'?'$variation / Size: $selectedSize':variation,quantity):null)),
+      ]),
+      Align(alignment:Alignment.centerRight,child:TextButton.icon(
+        onPressed:()=>setState(() { favorite=!favorite; widget.onWishlist(); }),
+        icon:Icon(favorite?Icons.favorite:Icons.favorite_border,color:gold),
+        label:const Text('Add to Wishlist',style:TextStyle(color:lightGold)),
+      )),
+      // Required position: description immediately below purchase buttons.
+      const SizedBox(height:4),const SectionTitle('Description'),Text(p.description),
+      const SizedBox(height:20),const SectionTitle('Customer Reviews & Ratings'),
+      Text(p.rating > 0 ? '⭐ ${p.rating.toStringAsFixed(1)} customer rating' : 'No customer reviews yet.'),
+      const SizedBox(height:20),const SectionTitle('Related Products'),
+      if(related.isEmpty)const Text('No related products available.'),
+      ...related.map((x)=>ListTile(tileColor:panel,leading:SizedBox(width:48,height:48,child:ProductImage(url:x.image,fit:BoxFit.cover)),title:Text(x.name),subtitle:Text('৳${x.price.toStringAsFixed(0)}'),trailing:const Icon(Icons.arrow_forward_ios,color:gold,size:16),onTap:()=>widget.onOpenProduct(x))),
+    ]));
   }
 }
 
@@ -1608,22 +890,13 @@ class CheckoutPage extends StatefulWidget {
 }
 class _CheckoutPageState extends State<CheckoutPage> {
   late List<String>saved;late String selected;late TextEditingController address,name,phone;
-  final note=TextEditingController();int step=0;bool submitting=false;String delivery='Selected methods from Product Details',payment='Cash on Delivery';
+  final note=TextEditingController();int step=0;bool submitting=false;String delivery='Standard Delivery',payment='Cash on Delivery';
   double get subtotal=>widget.items.fold(0,(s,e)=>s+e.product.price*e.quantity);
-  double get shipping=>widget.items.fold(0,(s,e)=>s+e.shippingFee);
+  double get shipping=>delivery=='Standard Delivery'?80:150;
   double get total=>subtotal+shipping;
-  Map<String,List<CartItem>> get sourceGroups {
-    final groups=<String,List<CartItem>>{};
-    for(final item in widget.items){
-      final raw=item.product.source.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
-      final source=raw.contains('cj')?'CJ Dropshipping':raw.contains('ali')?'AliExpress':'Own Product';
-      groups.putIfAbsent(source,()=>[]).add(item);
-    }
-    return groups;
-  }
   @override void initState(){super.initState();saved=List.from(widget.addresses);selected=widget.initialAddress;address=TextEditingController(text:selected);name=TextEditingController(text:widget.customerName);phone=TextEditingController(text:widget.customerPhone);}
   void saveAddress(){final a=address.text.trim();if(a.isEmpty)return;setState((){if(!saved.contains(a))saved.add(a);selected=a;});widget.onSaveAddress(a);}
-  void nextToPayment(){if(name.text.trim().isEmpty||phone.text.trim().isEmpty||address.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please complete name, mobile number and delivery address.')));return;}if(widget.items.any((item)=>item.shippingMethodName.isEmpty)){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please open each product and select its shipping method before checkout.')));return;}saveAddress();setState(()=>step=1);}
+  void nextToPayment(){if(name.text.trim().isEmpty||phone.text.trim().isEmpty||address.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please complete name, mobile number and delivery address.')));return;}saveAddress();setState(()=>step=1);}
   void nextToReview()=>setState(()=>step=2);
   void confirm(){if(submitting)return;if(name.text.trim().isEmpty||phone.text.trim().isEmpty||address.text.trim().isEmpty)return;setState(()=>submitting=true);widget.onPlaceOrder(address.text.trim(),note.text.trim(),total,payment,delivery);Navigator.pop(context,true);}
   @override void dispose(){address.dispose();name.dispose();phone.dispose();note.dispose();super.dispose();}
@@ -1642,10 +915,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
       Align(alignment:Alignment.centerRight,child:TextButton(onPressed:saveAddress,child:const Text('SAVE ADDRESS',style:TextStyle(color:lightGold)))),
       heading('Customer Note (Optional)'),TextField(controller:note,maxLines:3,decoration:const InputDecoration(hintText:'Any special instructions for your order?')),
       heading('Shipping / Delivery Method'),
-      ...sourceGroups.entries.map((entry)=>Card(color:panel,child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(entry.key,style:const TextStyle(color:gold,fontWeight:FontWeight.bold)),
-        ...entry.value.map((item)=>Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Text('${item.product.name}: ${item.shippingMethodName.isEmpty ? 'No method selected' : item.shippingMethodName} • ${item.shippingFee.toStringAsFixed(2)} ${item.shippingCurrency.isEmpty ? 'BDT' : item.shippingCurrency}${item.shippingEta.isEmpty ? '' : ' • ${item.shippingEta}'}',style:const TextStyle(color:cream,fontSize:12)))),
-      ])))),
+      RadioListTile<String>(value:'Standard Delivery',groupValue:delivery,activeColor:gold,title:const Text('Standard Delivery'),subtitle:const Text('৳80'),onChanged:(v)=>setState(()=>delivery=v!)),
+      RadioListTile<String>(value:'Express Delivery',groupValue:delivery,activeColor:gold,title:const Text('Express Delivery'),subtitle:const Text('৳150'),onChanged:(v)=>setState(()=>delivery=v!)),
       heading('Order Summary'),summary(),const SizedBox(height:16),goldButton('PROCEED TO PAYMENT',nextToPayment),
     ]else if(step==1)...[
       heading('Select Payment Method'),
@@ -1655,72 +926,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
       heading('Review Your Order'),summary(),
       Card(color:panel,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const SectionTitle('Customer Details'),const SizedBox(height:8),Text('Name: ${name.text}'),Text('Mobile: ${phone.text}'),Text('Address: ${address.text}'),Text('Note: ${note.text.isEmpty?'No note':note.text}'),
-        const Divider(color:gold),const SectionTitle('Delivery & Payment'),Text('Delivery: $delivery'), ...sourceGroups.entries.map((entry)=>Text('${entry.key}: ৳${entry.value.fold<double>(0,(sum,item)=>sum+item.shippingFee).toStringAsFixed(2)}')),Text('Payment: $payment'),
+        const Divider(color:gold),const SectionTitle('Delivery & Payment'),Text('Delivery: $delivery'),Text('Payment: $payment'),
       ]))),const SizedBox(height:16),goldButton(submitting?'PLEASE WAIT...':'CONFIRM YOUR ORDER',submitting?null:confirm),
     ],
-    const SizedBox(height:14),const Text("Shipping fees shown here are carried forward from the selected Product Details methods. Live alternative-method changes at checkout require the server to return each source's available options.",textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
+    const SizedBox(height:14),const Text('Demo checkout only. Real order processing and payment require backend/API integration.',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
   ]));
 }
 
 class OrdersPage extends StatelessWidget {
-  final List<ShopOrder> orders;
-  final bool showAppBar;
-
-  const OrdersPage({
-    super.key,
-    required this.orders,
-    this.showAppBar = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: showAppBar ? AppBar(title: const Text('My Orders')) : null,
-      body: orders.isEmpty
-          ? const EmptyPage(
-              icon: Icons.receipt_long,
-              title: 'No orders yet',
-              subtitle: 'Your orders will appear here.',
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(14),
-              itemCount: orders.length,
-              itemBuilder: (context, index) {
-                final order = orders[index];
-                return Card(
-                  color: panel,
-                  child: ExpansionTile(
-                    iconColor: gold,
-                    collapsedIconColor: gold,
-                    title: Text(order.id, style: const TextStyle(color: gold)),
-                    subtitle: Text('${order.source} • ${order.date} • ${order.status} • ৳${order.total.toStringAsFixed(0)}'),
-                    children: [
-                      ...order.items.map((item) => ListTile(title: Text(item))),
-                      ListTile(
-                        leading: const Icon(Icons.location_on, color: gold),
-                        title: Text(order.address),
-                      ),
-                      ListTile(
-                        leading: const Icon(Icons.payment, color: gold),
-                        title: Text(order.payment),
-                      ),
-                      ListTile(
-                        leading: const Icon(Icons.local_shipping, color: gold),
-                        title: Text(order.delivery),
-                      ),
-                      if (order.note.isNotEmpty)
-                        ListTile(
-                          leading: const Icon(Icons.note_alt_outlined, color: gold),
-                          title: Text(order.note),
-                        ),
-                      const ListTile(title: Text('Tracking status: Pending')),
-                    ],
-                  ),
-                );
-              },
-            ),
-    );
-  }
+  final List<ShopOrder>orders;final bool showAppBar;const OrdersPage({super.key,required this.orders,this.showAppBar=true});
+  @override Widget build(BuildContext context)=>Scaffold(appBar:showAppBar?AppBar(title:const Text('My Orders')):null,body:orders.isEmpty?const EmptyPage(icon:Icons.receipt_long,title:'No orders yet',subtitle:'Your orders will appear here.'):ListView.builder(padding:const EdgeInsets.all(14),itemCount:orders.length,itemBuilder:(_,i){final o=orders[i];return Card(color:panel,child:ExpansionTile(iconColor:gold,collapsedIconColor:gold,title:Text(o.id,style:const TextStyle(color:gold)),subtitle:Text('${o.date} • ${o.status} • ৳${o.total.toStringAsFixed(0)}'),children:[...o.items.map((e)=>ListTile(title:Text(e))),ListTile(leading:const Icon(Icons.location_on,color:gold),title:Text(o.address)),ListTile(leading:const Icon(Icons.payment,color:gold),title:Text(o.payment)),ListTile(leading:const Icon(Icons.local_shipping,color:gold),title:Text(o.delivery)),if(o.note.isNotEmpty)ListTile(leading:const Icon(Icons.note_alt_outlined,color:gold),title:Text(o.note)),const ListTile(title:Text('Tracking status: Pending'))]));}));
 }
 
 class CartTile extends StatelessWidget {
