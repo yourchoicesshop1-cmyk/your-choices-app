@@ -89,7 +89,7 @@ String _mapWebsiteCategoryToApp(String rawCategory, String productName) {
 void main() => runApp(const YourChoicesApp());
 
 // Product catalogue and email/password authentication use the Your Choices Laravel API.
-// Version 8: adds a three-second black-and-gold branded intro screen with website, tagline, and owner names. Preserves the approved Product Details layout and automatic category matching. Checkout source splitting is a local preview; server-side order submission still needs the matching Laravel endpoint update.
+// Version 10: removes the website URL from the three-second intro and places the owners' names in small text at the bottom. Preserves the approved Product Details layout and automatic category matching. Checkout source splitting is a local preview; server-side order submission still needs the matching Laravel endpoint update.
 
 class Product {
   final int id;
@@ -586,8 +586,9 @@ class _YourChoicesIntroState extends State<YourChoicesIntro> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 28),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  const Spacer(),
                   Container(
                     width: 94,
                     height: 94,
@@ -616,12 +617,6 @@ class _YourChoicesIntroState extends State<YourChoicesIntro> {
                     textAlign: TextAlign.center,
                     style: TextStyle(color: lightGold, fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: 1.1),
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'yourchoices.shop',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 1.4),
-                  ),
                   const SizedBox(height: 12),
                   const Text(
                     'Shop Smart- Live Better',
@@ -629,21 +624,18 @@ class _YourChoicesIntroState extends State<YourChoicesIntro> {
                     style: TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.w500, letterSpacing: .4),
                   ),
                   const SizedBox(height: 42),
-                  Container(width: 54, height: 1, color: gold.withOpacity(.75)),
-                  const SizedBox(height: 18),
-                  const Text('Owned by', style: TextStyle(color: Colors.white70, fontSize: 13, letterSpacing: 1.1)),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Ahammed Rayhan & Mojammel Emon',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: lightGold, fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 42),
+                  const SizedBox(height: 30),
                   const SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2, color: gold),
                   ),
+                  const Spacer(),
+                  Container(width: 54, height: 1, color: gold.withOpacity(.75)),
+                  const SizedBox(height: 10),
+                  const Text('Ahammed Rayhan & Mojammel Emon', textAlign: TextAlign.center,
+                    style: TextStyle(color: lightGold, fontSize: 10, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 8),
                 ],
               ),
             ),
@@ -1133,8 +1125,24 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   ProductShippingResult? _shippingResult;
   String? _shippingError;
   int _shippingRequestNumber = 0;
-  int _selectedShippingIndex = 0;
+  int _selectedShippingIndex = -1;
   bool _showAllShippingMethods = false;
+
+  ShippingMethod? get _selectedShippingMethod {
+    final methods = _shippingResult?.methods ?? const <ShippingMethod>[];
+    if (methods.isEmpty || _selectedShippingIndex < 0 || _selectedShippingIndex >= methods.length) return null;
+    return methods[_selectedShippingIndex];
+  }
+
+  bool _canPurchase() {
+    if (_loadingShipping || _selectedShippingMethod == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        tr('অর্ডারের আগে API থেকে একটি শিপিং মেথড নির্বাচন করুন।','Please load and select a shipping method before ordering.'),
+      )));
+      return false;
+    }
+    return true;
+  }
 
   @override void initState(){
     super.initState();
@@ -1151,7 +1159,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
       if(!mounted || requestNumber != _shippingRequestNumber)return;
       setState(() {
         _shippingResult=result;
-        _selectedShippingIndex=0;
+        _selectedShippingIndex=-1;
         _showAllShippingMethods=false;
       });
     } catch(error) {
@@ -1165,7 +1173,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   Widget _shippingPanel() {
     final methods = _shippingResult?.methods ?? const <ShippingMethod>[];
     final hasMethods = !_loadingShipping && _shippingError == null && methods.isNotEmpty;
-    final selectedIndex = methods.isEmpty ? 0 : _selectedShippingIndex.clamp(0, methods.length - 1).toInt();
+    final selectedIndex = (_selectedShippingIndex >= 0 && _selectedShippingIndex < methods.length) ? _selectedShippingIndex : -1;
 
     Widget methodTile(int index, {bool compact = false}) {
       final method = methods[index];
@@ -1237,8 +1245,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             style: const TextStyle(color: Colors.white70, fontSize: 11),
           )),
         if (hasMethods) ...[
-          methodTile(selectedIndex, compact: true),
-          if (methods.length > 1)
+          if (selectedIndex >= 0) methodTile(selectedIndex, compact: true),
+          if (selectedIndex < 0 || methods.length > 1)
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
@@ -1253,12 +1261,12 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                 label: Text(
                   _showAllShippingMethods
                       ? tr('কম দেখান','Show less')
-                      : tr('অন্যান্য ${methods.length - 1}টি মেথড বেছে নিন','Choose ${methods.length - 1} other methods'),
+                      : (selectedIndex < 0 ? tr('শিপিং মেথড বেছে নিন','Choose a shipping method') : tr('অন্যান্য ${methods.length - 1}টি মেথড বেছে নিন','Choose ${methods.length - 1} other methods')),
                   style: const TextStyle(fontSize: 10),
                 ),
               ),
             ),
-          if (_showAllShippingMethods)
+          if (_showAllShippingMethods || selectedIndex < 0)
             ...List.generate(methods.length, (i) => i)
                 .where((i) => i != selectedIndex)
                 .map((i) => methodTile(i)),
@@ -1369,6 +1377,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
               Row(children: [Text(tr('সাইজ', 'Size'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)), const SizedBox(width: 8), Expanded(child: Wrap(spacing: 5, runSpacing: 4, children: sizeOptions.map((size) => compactChoice(size, selectedSize == size, () => setState(() => selectedSize = size))).toList()))]),
             ],
             SizedBox(height: gap),
+            _shippingPanel(),
+            SizedBox(height: gap),
             Row(children: [
               Text(tr('পরিমাণ', 'Quantity'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)), const Spacer(),
               IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero, onPressed: quantity > 1 ? () { setState(() => quantity--); _loadShipping(); } : null, icon: const Icon(Icons.remove_circle_outline, color: gold, size: 19)),
@@ -1377,12 +1387,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             ]),
             SizedBox(height: gap),
             Row(children: [
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('কার্টে যোগ করুন', 'ADD TO CART'), p.stock > 0 ? () => widget.onAdd(p, isFashion ? '$variation / Size: $selectedSize' : variation, quantity) : null))),
+              Expanded(child: SizedBox(height: 39, child: goldButton(tr('কার্টে যোগ করুন', 'ADD TO CART'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onAdd(p, '${isFashion ? '$variation / Size: $selectedSize' : variation} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(0)} ${m.currency}', quantity); } : null))),
               const SizedBox(width: 8),
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('এখনই কিনুন', 'BUY NOW'), p.stock > 0 ? () => widget.onBuyNow(p, isFashion ? '$variation / Size: $selectedSize' : variation, quantity) : null))),
+              Expanded(child: SizedBox(height: 39, child: goldButton(tr('এখনই কিনুন', 'BUY NOW'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onBuyNow(p, '${isFashion ? '$variation / Size: $selectedSize' : variation} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(0)} ${m.currency}', quantity); } : null))),
             ]),
-            SizedBox(height: gap),
-            _shippingPanel(),
             SizedBox(height: gap),
             Row(children: [Expanded(child: Text(tr('বিবরণ', 'Description'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold))), TextButton(
               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 5), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
