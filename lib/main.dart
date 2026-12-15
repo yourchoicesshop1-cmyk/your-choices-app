@@ -59,6 +59,23 @@ const Map<String, Map<String, List<String>>> shopCategoryTree = {
   },
 };
 
+String _mapWebsiteCategoryToApp(String rawCategory, String productName) {
+  final raw = rawCategory.toLowerCase().replaceAll('&', 'and').trim();
+  final text = raw == 'other' || raw.isEmpty ? productName.toLowerCase() : raw;
+  bool has(List<String> words) => words.any((word) => text.contains(word));
+
+  // More specific groups are checked before broader groups.
+  if (has(['pet', 'dog', 'cat', 'bird', 'aquarium', 'puppy', 'kitten'])) return 'Pet Products';
+  if (has(['car ', 'automotive', 'automobile', 'motorcycle', 'motorbike', 'bike parts', 'vehicle'])) return 'Automobile & Motorcycle';
+  if (has(['watch', 'watches', 'smartwatch', 'smart watch'])) return 'Watches';
+  if (has(['beauty', 'cosmetic', 'skincare', 'skin care', 'makeup', 'hair care', 'haircare'])) return 'Beauty & Cosmetics';
+  if (has(['phone case', 'phone cover', 'screen protector', 'mobile accessory', 'mobile accessories', 'charger', 'charging cable', 'power bank'])) return 'Mobile Accessories';
+  if (has(['fashion', 'clothing', 'apparel', 'men wear', 'women wear', 'shoes', 'handbag', 'dress', 'jacket', 'shirt', 'pants'])) return 'Fashion';
+  if (has(['home', 'kitchen', 'dining', 'furniture', 'storage', 'decor', 'cookware', 'cleaning', 'bathroom'])) return 'Home & Living';
+  if (has(['electronic', 'electronics', 'computer', 'laptop', 'tablet', 'audio', 'earbud', 'headphone', 'speaker', 'smart gadget', 'digital'])) return 'Electronics';
+  return rawCategory.isEmpty ? 'Other' : rawCategory;
+}
+
 void main() => runApp(const YourChoicesApp());
 
 // Product catalogue and email/password authentication use the Your Choices Laravel API.
@@ -111,6 +128,7 @@ class Product {
       category = _nameOf((json['categories'] as List).first);
     }
     if (category.isEmpty) category = 'Other';
+    category = _mapWebsiteCategoryToApp(category, (json['name'] ?? '').toString());
 
     final subValue = json['subCategory'] ?? json['subcategory'] ?? json['sub_category'];
     final subcategory = _nameOf(subValue);
@@ -298,15 +316,15 @@ class ShippingApiService {
           ? Map<String, dynamic>.from(rawShipping)
           : <String, dynamic>{};
       final methods = <ShippingMethod>[];
-      final rawOptions = shipping['options'];
+      final rawOptions = shipping['options'] ?? shipping['methods'] ?? decoded['shipping_options'] ?? decoded['options'] ?? decoded['methods'];
 
       if (rawOptions is List) {
         for (final raw in rawOptions) {
           if (raw is! Map) continue;
           final option = Map<String, dynamic>.from(raw);
-          final name = (option['name'] ?? option['logisticName'] ?? option['method'] ?? option['title'] ?? 'Delivery').toString();
-          final fee = _number(option['fee_bdt'] ?? option['shipping_fee_bdt'] ?? option['price_bdt'] ?? option['fee'] ?? option['price'] ?? option['totalPostageFee'] ?? option['logisticPrice']);
-          final time = (option['aging'] ?? option['logisticAging'] ?? option['delivery_time'] ?? option['estimated_delivery'] ?? option['time'] ?? '').toString();
+          final name = (option['name'] ?? option['logisticName'] ?? option['logistic_name'] ?? option['method'] ?? option['method_name'] ?? option['title'] ?? 'Delivery').toString();
+          final fee = _number(option['fee_bdt'] ?? option['shipping_fee_bdt'] ?? option['shipping_fee'] ?? option['delivery_fee'] ?? option['price_bdt'] ?? option['fee'] ?? option['price'] ?? option['totalPostageFee'] ?? option['logisticPrice']);
+          final time = (option['aging'] ?? option['logisticAging'] ?? option['delivery_time'] ?? option['estimated_delivery'] ?? option['delivery_days'] ?? option['time'] ?? '').toString();
           final currency = (option['currency'] ?? (option.containsKey('fee_bdt') ? 'BDT' : 'BDT')).toString();
           methods.add(ShippingMethod(name: name, fee: fee, deliveryTime: time, currency: currency));
         }
@@ -624,11 +642,28 @@ class _StorePageState extends State<StorePage> {
   String? _productError;
   int _currentPage = 0;
   int _lastPage = 1;
+  final ScrollController _homeScrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
+    _homeScrollController.addListener(_onHomeScroll);
     _loadProducts(reset: true);
+  }
+
+  void _onHomeScroll() {
+    if (!_homeScrollController.hasClients || _isLoadingProducts || _isLoadingMore) return;
+    final position = _homeScrollController.position;
+    if (position.maxScrollExtent - position.pixels <= 420 && _currentPage < _lastPage) {
+      _loadProducts();
+    }
+  }
+
+  @override
+  void dispose() {
+    _homeScrollController.removeListener(_onHomeScroll);
+    _homeScrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadProducts({bool reset = false}) async {
@@ -649,11 +684,16 @@ class _StorePageState extends State<StorePage> {
       final result = await ProductApiService.fetchPage(requestedPage);
       if (!mounted) return;
       setState(() {
-        if (reset) _products.clear();
+        if (reset) {
+          _products.clear();
+          _currentPage = 0;
+        }
         final existingIds = _products.map((p) => p.id).toSet();
-        _products.addAll(result.products.where((p) => !existingIds.contains(p.id)));
+        for (final product in result.products) {
+          if (existingIds.add(product.id)) _products.add(product);
+        }
         _currentPage = result.currentPage;
-        _lastPage = result.lastPage;
+        _lastPage = result.lastPage < result.currentPage ? result.currentPage : result.lastPage;
         _productError = null;
       });
     } catch (error) {
@@ -778,7 +818,7 @@ class _StorePageState extends State<StorePage> {
       (subsubcategory.isEmpty || p.subsubcategory==subsubcategory)&&
       (search.isEmpty || p.name.toLowerCase().contains(search.toLowerCase()) || p.category.toLowerCase().contains(search.toLowerCase()) || p.subcategory.toLowerCase().contains(search.toLowerCase()) || p.variations.any((v)=>v.toLowerCase().contains(search.toLowerCase()))) && p.price<=maxPrice).toList();
     final topProducts = shown;
-    return Container(color:Colors.white, child:RefreshIndicator(onRefresh:()=>_loadProducts(reset:true), child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.only(bottom:18), children:[
+    return Container(color:Colors.white, child:RefreshIndicator(onRefresh:()=>_loadProducts(reset:true), child:ListView(controller:_homeScrollController,physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.only(bottom:18), children:[
       SizedBox(height:225, child:Stack(children:[
         PageView.builder(itemCount:_homeSlides.length,itemBuilder:(context,index)=>Stack(fit:StackFit.expand,children:[
           _homeImage(_homeSlides[index]),
@@ -814,6 +854,8 @@ class _StorePageState extends State<StorePage> {
       if (_isLoadingProducts && _products.isEmpty) const Padding(padding:EdgeInsets.all(24),child:Center(child:CircularProgressIndicator(color:gold))),
       if (_productError != null && _products.isEmpty) Padding(padding:const EdgeInsets.all(18),child:Column(children:[Text('পণ্য লোড করা যায়নি: $_productError',style:const TextStyle(color:Colors.red)),const SizedBox(height:8),ElevatedButton(onPressed:()=>_loadProducts(reset:true),child:const Text('আবার চেষ্টা করুন'))])),
       if (_isLoadingMore) const Padding(padding:EdgeInsets.all(18),child:Center(child:CircularProgressIndicator(color:gold))),
+      if (_productError != null && _products.isNotEmpty) Padding(padding:const EdgeInsets.all(12),child:Column(children:[Text(_productError!,style:const TextStyle(color:Colors.red,fontSize:12)),TextButton(onPressed:()=>_loadProducts(),child:Text(tr('পরের পেজ আবার লোড করুন','Retry loading next page')))])),
+      if (!_isLoadingMore && _currentPage >= _lastPage && _products.isNotEmpty) Padding(padding:const EdgeInsets.all(12),child:Center(child:Text(tr('সব পণ্য দেখানো হয়েছে','All products loaded'),style:const TextStyle(color:Colors.black54,fontSize:11)))),
       const ShopFooter(),
     ]))); 
   }
@@ -919,6 +961,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   bool _loadingShipping=false;
   ProductShippingResult? _shippingResult;
   String? _shippingError;
+  int _shippingRequestNumber = 0;
 
   @override void initState(){
     super.initState();
@@ -928,16 +971,17 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   }
 
   Future<void> _loadShipping() async {
+    final requestNumber = ++_shippingRequestNumber;
     setState(() { _loadingShipping=true; _shippingError=null; });
     try {
       final result=await ShippingApiService.fetch(productId:widget.product.id,quantity:quantity);
-      if(!mounted)return;
+      if(!mounted || requestNumber != _shippingRequestNumber)return;
       setState(()=>_shippingResult=result);
     } catch(error) {
-      if(!mounted)return;
+      if(!mounted || requestNumber != _shippingRequestNumber)return;
       setState(()=>_shippingError=error.toString().replaceFirst('Exception: ',''));
     } finally {
-      if(mounted)setState(()=>_loadingShipping=false);
+      if(mounted && requestNumber == _shippingRequestNumber)setState(()=>_loadingShipping=false);
     }
   }
 
@@ -980,7 +1024,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
               ]),
             )),
           const SizedBox(height:4),
-          Text(tr('বাংলাদেশে ডেলিভারির তথ্য','Shipping information for Bangladesh'),style:const TextStyle(color:Colors.white38,fontSize:10)),
+          if (_shippingResult != null) Text('Source: ${_shippingResult!.source.toUpperCase()}  •  Country: Bangladesh',style:const TextStyle(color:Colors.white38,fontSize:10)),
+          Text(tr('শুধু API থেকে পাওয়া আসল তথ্য দেখানো হচ্ছে; তথ্য না থাকলে চার্জ অনুমান করা হবে না।','Only live API data is shown; no delivery fee is guessed when data is unavailable.'),style:const TextStyle(color:Colors.white38,fontSize:10)),
         ]),
       ),
     );
