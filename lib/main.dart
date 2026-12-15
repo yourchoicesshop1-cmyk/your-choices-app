@@ -102,6 +102,8 @@ class Product {
   final List<String> variations;
   final List<String> galleryImages;
   final Map<String, String> variationImages;
+  final List<String> sizes;
+  final int reviewCount;
 
   Product({
     required this.id,
@@ -119,6 +121,8 @@ class Product {
     this.source = 'own',
     this.galleryImages = const [],
     this.variationImages = const {},
+    this.sizes = const [],
+    this.reviewCount = 0,
   });
 
   static String _nameOf(dynamic value) {
@@ -198,14 +202,17 @@ class Product {
     if (rawVariations is List) {
       for (final item in rawVariations) {
         if (item is Map) {
+          final attributeName = (item['attribute_name'] ?? item['attribute'] ??
+              item['type'] ?? item['name'] ?? item['title'] ?? '').toString().toLowerCase();
+          final isSizeAttribute = attributeName.contains('size') || attributeName.contains('সাইজ');
           final values = item['values'] ?? item['options'];
-          if (values is List) {
+          if (values is List && !isSizeAttribute) {
             for (final value in values) {
               final name = _nameOf(value);
               if (name.isNotEmpty && !variationNames.contains(name)) variationNames.add(name);
             }
           }
-          final name = _nameOf(item['value'] ?? item['attribute_value'] ?? item['color'] ?? item['size'] ?? item['name'] ?? item['title']);
+          final name = _nameOf(item['value'] ?? item['attribute_value'] ?? item['color'] ?? (isSizeAttribute ? null : item['size']) ?? (isSizeAttribute ? null : item['name']) ?? item['title']);
           if (name.isNotEmpty && !variationNames.contains(name)) variationNames.add(name);
         } else {
           final name = item.toString().trim();
@@ -214,6 +221,44 @@ class Product {
       }
     }
     if (variationNames.isEmpty) variationNames.add('Default');
+
+    // Read only sizes actually supplied by the product API. Never show a
+    // generic S-3XL list for products that do not have those size variants.
+    const supportedSizeOrder = ['S', 'M', 'L', 'XL', 'XXL', '3XL'];
+    final foundSizes = <String>{};
+    void addSize(dynamic value) {
+      final raw = _nameOf(value).toUpperCase().replaceAll(' ', '');
+      if (supportedSizeOrder.contains(raw)) foundSizes.add(raw);
+    }
+    final rawSizes = json['sizes'] ?? json['available_sizes'] ??
+        json['size_options'] ?? json['product_sizes'];
+    if (rawSizes is List) {
+      for (final value in rawSizes) addSize(value);
+    } else if (rawSizes is String) {
+      for (final value in rawSizes.split(RegExp(r'[,|/]'))) addSize(value);
+    }
+    if (rawVariations is List) {
+      for (final item in rawVariations) {
+        if (item is! Map) continue;
+        final attributeName = (item['attribute_name'] ?? item['attribute'] ??
+            item['type'] ?? item['name'] ?? item['title'] ?? '').toString().toLowerCase();
+        final values = item['values'] ?? item['options'];
+        if (attributeName.contains('size') || attributeName.contains('সাইজ')) {
+          if (values is List) {
+            for (final value in values) addSize(value);
+          }
+          addSize(item['value'] ?? item['size'] ?? item['attribute_value']);
+        }
+        addSize(item['size']);
+      }
+    }
+    final rawSkuVariants = json['variants'] ?? json['product_variants'] ?? json['skus'];
+    if (rawSkuVariants is List) {
+      for (final item in rawSkuVariants) {
+        if (item is Map) addSize(item['size'] ?? item['size_name']);
+      }
+    }
+    final sizes = supportedSizeOrder.where(foundSizes.contains).toList();
 
     return Product(
       id: int.tryParse((json['id'] ?? '').toString()) ?? 0,
@@ -231,6 +276,8 @@ class Product {
       source: (json['source'] ?? json['product_source'] ?? 'own').toString().toLowerCase(),
       galleryImages: galleryImages,
       variationImages: variationImages,
+      sizes: sizes,
+      reviewCount: int.tryParse((json['reviews_count'] ?? json['review_count'] ?? json['total_reviews'] ?? 0).toString()) ?? 0,
     );
   }
 }
@@ -1118,7 +1165,7 @@ class ProductDetailsPage extends StatefulWidget {
   @override State<ProductDetailsPage>createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage> {
-  late String variation; String selectedSize='M'; int quantity=1; late bool favorite;
+  late String variation; String selectedSize=''; int quantity=1; late bool favorite;
   int selectedGalleryIndex = 0;
   String? selectedColorImage;
   bool _loadingShipping=false;
@@ -1146,7 +1193,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 
   @override void initState(){
     super.initState();
-    variation=widget.product.variations.first;
+    variation=widget.product.variations.isNotEmpty ? widget.product.variations.first : 'Default';
+    selectedSize=widget.product.sizes.isNotEmpty ? widget.product.sizes.first : '';
     favorite=widget.isFavorite;
     _loadShipping();
   }
@@ -1287,8 +1335,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
     final safeIndex = selectedGalleryIndex.clamp(0, images.length - 1).toInt();
     final selectedImage = selectedColorImage ?? images[safeIndex];
     final colors = p.variationImages.keys.toList();
-    final isFashion = p.category == 'Fashion';
-    final sizeOptions = const ['S', 'M', 'L', 'XL', 'XXL', '3XL'];
+    final sizeOptions = p.sizes;
 
     Widget compactChoice(String label, bool selected, VoidCallback onTap) => InkWell(
       onTap: onTap,
@@ -1354,25 +1401,26 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             Row(children: [
               Expanded(child: Row(children: [Icon(p.stock > 0 ? Icons.check_circle : Icons.cancel, color: p.stock > 0 ? Colors.green : Colors.redAccent, size: 13), const SizedBox(width: 4), Text(p.stock > 0 ? tr('স্টকে আছে', 'In Stock') : tr('স্টক নেই', 'Out of Stock'), style: const TextStyle(color: lightGold, fontSize: 10))])),
               const Icon(Icons.star, color: gold, size: 13), const SizedBox(width: 3),
-              Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} (${tr('রিভিউ', 'Reviews')})' : tr('রিভিউ নেই', 'No reviews'), style: const TextStyle(color: lightGold, fontSize: 10)),
+              Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} (${p.reviewCount} ${tr('রিভিউ', 'Reviews')})' : tr('রিভিউ নেই', 'No reviews'), style: const TextStyle(color: lightGold, fontSize: 10)),
             ]),
             if (colors.isNotEmpty) ...[
               SizedBox(height: gap),
               Text(tr('কালার নির্বাচন করুন', 'Select Color'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              SizedBox(height: 68, child: ListView(scrollDirection: Axis.horizontal, children: colors.map((colorName) {
+              // Compact color swatches: smaller than the independent gallery thumbnails.
+              SizedBox(height: 54, child: ListView(scrollDirection: Axis.horizontal, children: colors.map((colorName) {
                 final selected = variation == colorName;
                 final thumb = p.variationImages[colorName]!;
                 return GestureDetector(
                   onTap: () => setState(() { variation = colorName; selectedColorImage = thumb; }),
-                  child: Container(width: 58, margin: const EdgeInsets.only(right: 8), padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(8), border: Border.all(color: selected ? gold : Colors.white24)),
-                    child: Column(children: [Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(5), child: ProductImage(url: thumb, fit: BoxFit.cover))), const SizedBox(height: 2), Text(colorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? lightGold : cream, fontSize: 8))]),
+                  child: Container(width: 44, margin: const EdgeInsets.only(right: 6), padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? gold : Colors.white24, width: selected ? 1.2 : 0.8)),
+                    child: Column(children: [Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(4), child: ProductImage(url: thumb, fit: BoxFit.cover))), const SizedBox(height: 1), Text(colorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? lightGold : cream, fontSize: 7))]),
                   ),
                 );
               }).toList())),
             ],
-            if (isFashion) ...[
+            if (sizeOptions.isNotEmpty) ...[
               SizedBox(height: gap),
               Row(children: [Text(tr('সাইজ', 'Size'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)), const SizedBox(width: 8), Expanded(child: Wrap(spacing: 5, runSpacing: 4, children: sizeOptions.map((size) => compactChoice(size, selectedSize == size, () => setState(() => selectedSize = size))).toList()))]),
             ],
@@ -1387,9 +1435,9 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             ]),
             SizedBox(height: gap),
             Row(children: [
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('কার্টে যোগ করুন', 'ADD TO CART'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onAdd(p, '${isFashion ? '$variation / Size: $selectedSize' : variation} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(0)} ${m.currency}', quantity); } : null))),
+              Expanded(child: SizedBox(height: 39, child: goldButton(tr('কার্টে যোগ করুন', 'ADD TO CART'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onAdd(p, '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(0)} ${m.currency}', quantity); } : null))),
               const SizedBox(width: 8),
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('এখনই কিনুন', 'BUY NOW'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onBuyNow(p, '${isFashion ? '$variation / Size: $selectedSize' : variation} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(0)} ${m.currency}', quantity); } : null))),
+              Expanded(child: SizedBox(height: 39, child: goldButton(tr('এখনই কিনুন', 'BUY NOW'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onBuyNow(p, '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(0)} ${m.currency}', quantity); } : null))),
             ]),
             SizedBox(height: gap),
             Row(children: [Expanded(child: Text(tr('বিবরণ', 'Description'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold))), TextButton(
