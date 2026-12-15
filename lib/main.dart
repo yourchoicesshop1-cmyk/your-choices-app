@@ -59,27 +59,37 @@ const Map<String, Map<String, List<String>>> shopCategoryTree = {
   },
 };
 
-String _mapWebsiteCategoryToApp(String rawCategory, String productName) {
-  final raw = rawCategory.toLowerCase().replaceAll('&', 'and').trim();
-  final text = raw == 'other' || raw.isEmpty ? productName.toLowerCase() : raw;
-  bool has(List<String> words) => words.any((word) => text.contains(word));
+String _normalizeCategoryText(String value) => value
+    .toLowerCase()
+    .replaceAll('&', ' and ')
+    .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
 
-  // More specific groups are checked before broader groups.
-  if (has(['pet', 'dog', 'cat', 'bird', 'aquarium', 'puppy', 'kitten'])) return 'Pet Products';
-  if (has(['car ', 'automotive', 'automobile', 'motorcycle', 'motorbike', 'bike parts', 'vehicle'])) return 'Automobile & Motorcycle';
-  if (has(['watch', 'watches', 'smartwatch', 'smart watch'])) return 'Watches';
-  if (has(['beauty', 'cosmetic', 'skincare', 'skin care', 'makeup', 'hair care', 'haircare'])) return 'Beauty & Cosmetics';
-  if (has(['phone case', 'phone cover', 'screen protector', 'mobile accessory', 'mobile accessories', 'charger', 'charging cable', 'power bank'])) return 'Mobile Accessories';
-  if (has(['fashion', 'clothing', 'apparel', 'men wear', 'women wear', 'shoes', 'handbag', 'dress', 'jacket', 'shirt', 'pants'])) return 'Fashion';
-  if (has(['home', 'kitchen', 'dining', 'furniture', 'storage', 'decor', 'cookware', 'cleaning', 'bathroom'])) return 'Home & Living';
-  if (has(['electronic', 'electronics', 'computer', 'laptop', 'tablet', 'audio', 'earbud', 'headphone', 'speaker', 'smart gadget', 'digital'])) return 'Electronics';
-  return rawCategory.isEmpty ? 'Other' : rawCategory;
+String _mapWebsiteCategoryToApp(String rawCategory, String productName) {
+  String? classify(String value) {
+    final text = _normalizeCategoryText(value);
+    bool has(List<String> words) => words.any((word) => text.contains(_normalizeCategoryText(word)));
+    // Specific product families are checked before broad category names.
+    if (has(['pet', 'dog', 'cat', 'bird', 'aquarium', 'puppy', 'kitten', 'pet supplies'])) return 'Pet Products';
+    if (has(['motorcycle', 'motorbike', 'car accessories', 'automotive', 'automobile', 'vehicle', 'bike parts', 'car parts', 'riding gear'])) return 'Automobile & Motorcycle';
+    if (has(['smart watch', 'smartwatch', 'wrist watch', 'wristwatch', 'watch strap', 'watch band', 'watch'])) return 'Watches';
+    if (has(['beauty', 'cosmetic', 'skincare', 'skin care', 'makeup', 'hair care', 'haircare', 'lipstick', 'mascara', 'serum', 'moisturizer', 'sunscreen'])) return 'Beauty & Cosmetics';
+    if (has(['phone case', 'phone cover', 'mobile cover', 'screen protector', 'tempered glass', 'charger', 'charging cable', 'usb cable', 'power bank', 'phone holder', 'mobile accessories', 'mobile accessory', 'earphone case'])) return 'Mobile Accessories';
+    if (has(['fashion', 'clothing', 'apparel', 'men wear', 'women wear', 'shoes', 'handbag', 'dress', 'jacket', 'shirt', 'pants', 'jeans', 'saree', 'kurti', 'sneaker', 'backpack'])) return 'Fashion';
+    if (has(['home and living', 'home decor', 'kitchen', 'dining', 'furniture', 'storage', 'decor', 'cookware', 'cleaning', 'bathroom', 'bedsheet', 'pillow', 'lamp', 'home improvement'])) return 'Home & Living';
+    if (has(['electronics', 'electronic', 'smartphone', 'mobile phone', 'cell phone', 'tablet', 'ipad', 'computer', 'laptop', 'keyboard', 'mouse', 'earbud', 'headphone', 'speaker', 'camera', 'projector', 'electrical appliance', 'gadget'])) return 'Electronics';
+    return null;
+  }
+
+  // Trust a recognized website category first; use the product title only as fallback.
+  return classify(rawCategory) ?? classify(productName) ?? 'Other';
 }
 
 void main() => runApp(const YourChoicesApp());
 
 // Product catalogue and email/password authentication use the Your Choices Laravel API.
-// Version 6: preserves Version 4 features and the approved compact Product Details design. Checkout source splitting is a local preview; server-side order submission still needs the matching Laravel endpoint update.
+// Version 7: preserves the app structure, implements the approved stacked Product Details layout, and adds automatic category matching from category names and product names. Checkout source splitting is a local preview; server-side order submission still needs the matching Laravel endpoint update.
 
 class Product {
   final int id;
@@ -126,13 +136,18 @@ class Product {
   }
 
   factory Product.fromJson(Map<String, dynamic> json) {
-    final categoryValue = json['category'] ?? json['category_name'];
-    String category = _nameOf(categoryValue);
-    if (category.isEmpty && json['categories'] is List && (json['categories'] as List).isNotEmpty) {
-      category = _nameOf((json['categories'] as List).first);
+    // Laravel may expose category in several common JSON shapes.
+    final categoryValue = json['category'] ?? json['category_name'] ??
+        json['categoryName'] ?? json['product_category'] ?? json['category_title'];
+    String rawCategory = _nameOf(categoryValue);
+    if (rawCategory.isEmpty && json['categories'] is List && (json['categories'] as List).isNotEmpty) {
+      rawCategory = (json['categories'] as List).map(_nameOf).where((v) => v.isNotEmpty).join(' ');
     }
-    if (category.isEmpty) category = 'Other';
-    category = _mapWebsiteCategoryToApp(category, (json['name'] ?? '').toString());
+    if (rawCategory.isEmpty && json['category'] is Map) {
+      final categoryMap = Map<String, dynamic>.from(json['category'] as Map);
+      rawCategory = _nameOf(categoryMap['name'] ?? categoryMap['title'] ?? categoryMap['category_name']);
+    }
+    final category = _mapWebsiteCategoryToApp(rawCategory, (json['name'] ?? '').toString());
 
     final subValue = json['subCategory'] ?? json['subcategory'] ?? json['sub_category'];
     final subcategory = _nameOf(subValue);
@@ -1006,6 +1021,8 @@ class ProductDetailsPage extends StatefulWidget {
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage> {
   late String variation; String selectedSize='M'; int quantity=1; late bool favorite;
+  int selectedGalleryIndex = 0;
+  String? selectedColorImage;
   bool _loadingShipping=false;
   ProductShippingResult? _shippingResult;
   String? _shippingError;
@@ -1142,8 +1159,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
           if (_shippingResult != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('Source: ${_shippingResult!.source.toUpperCase()} • Bangladesh',
-                  style: const TextStyle(color: Colors.white38, fontSize: 9)),
+              child: Text(tr('বাংলাদেশে ডেলিভারি', 'Delivery in Bangladesh'), style: const TextStyle(color: Colors.white38, fontSize: 9)),
             ),
         ],
       ]),
@@ -1154,12 +1170,11 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
     final p = widget.product;
     final related = widget.allProducts.where((x) => x.category == p.category && x.id != p.id).toList();
     final images = p.galleryImages.isNotEmpty ? p.galleryImages : <String>[p.image];
-    final selectedImage = p.variationImages[variation] ?? images.first;
-    final sourceLabel = _shippingResult?.source ?? p.source;
-    final sourceName = sourceLabel.contains('cj') ? 'CJ Dropshipping'
-        : (sourceLabel.contains('ali') ? 'AliExpress' : 'Own Product');
-    final colors = p.variations.where((v) => v.toLowerCase() != 'default').toList();
-    final hasVariationPhotos = colors.any((v) => p.variationImages.containsKey(v));
+    final safeIndex = selectedGalleryIndex.clamp(0, images.length - 1).toInt();
+    final selectedImage = selectedColorImage ?? images[safeIndex];
+    final colors = p.variationImages.keys.toList();
+    final isFashion = p.category == 'Fashion';
+    final sizeOptions = const ['S', 'M', 'L', 'XL', 'XXL', '3XL'];
 
     Widget compactChoice(String label, bool selected, VoidCallback onTap) => InkWell(
       onTap: onTap,
@@ -1178,7 +1193,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 46,
-        title: const Text('Product Details', style: TextStyle(fontSize: 16)),
+        title: Text(tr('প্রোডাক্ট ডিটেইলস', 'Product Details'), style: const TextStyle(fontSize: 16)),
         actions: [
           IconButton(
             visualDensity: VisualDensity.compact,
@@ -1188,137 +1203,93 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
         ],
       ),
       body: LayoutBuilder(builder: (context, constraints) {
-        final compactHeight = constraints.maxHeight < 720;
-        final gap = compactHeight ? 5.0 : 8.0;
+        final gap = constraints.maxHeight < 720 ? 5.0 : 8.0;
         return ListView(
           padding: const EdgeInsets.fromLTRB(12, 7, 12, 16),
           children: [
-            // Compact top block: image on the left, key product facts on the right.
+            // Main product photo. Gallery selection is independent from color selection.
             Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(13), border: Border.all(color: gold.withOpacity(.35))),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  flex: 5,
-                  child: AspectRatio(
-                    aspectRatio: .92,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(9),
-                      child: Container(color: black, child: ProductImage(url: selectedImage, fit: BoxFit.contain)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 6,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(p.name, maxLines: 3, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: cream, fontSize: 14, height: 1.15, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 7),
-                    Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
-                      Text('৳${p.price.toStringAsFixed(0)}', style: const TextStyle(color: lightGold, fontSize: 19, fontWeight: FontWeight.bold)),
-                      if (p.oldPrice > p.price) Text('৳${p.oldPrice.toStringAsFixed(0)}', style: const TextStyle(color: Colors.white54, fontSize: 10, decoration: TextDecoration.lineThrough)),
-                    ]),
-                    if (p.oldPrice > p.price)
-                      Text('${((p.oldPrice - p.price) / p.oldPrice * 100).round()}% OFF', style: const TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 7),
-                    Row(children: [
-                      Icon(p.stock > 0 ? Icons.check_circle : Icons.cancel, color: p.stock > 0 ? Colors.green : Colors.redAccent, size: 13),
-                      const SizedBox(width: 4),
-                      Expanded(child: Text(p.stock > 0 ? tr('স্টকে আছে','In Stock') : tr('স্টক নেই','Out of Stock'), style: const TextStyle(color: lightGold, fontSize: 10))),
-                    ]),
-                    const SizedBox(height: 5),
-                    Row(children: [
-                      const Icon(Icons.star, color: gold, size: 13),
-                      const SizedBox(width: 3),
-                      Expanded(child: Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} ${tr('রিভিউ','Reviews')}' : tr('রিভিউ নেই','No reviews'), style: const TextStyle(color: lightGold, fontSize: 10))),
-                    ]),
-                    const SizedBox(height: 5),
-                    Text(sourceName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white38, fontSize: 9)),
-                  ]),
-                ),
-              ]),
+              height: constraints.maxHeight < 720 ? 190 : 220,
+              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: gold.withOpacity(.3))),
+              child: ClipRRect(borderRadius: BorderRadius.circular(11), child: ProductImage(url: selectedImage, fit: BoxFit.contain)),
             ),
-            SizedBox(height: gap),
-            // Variation thumbnails with color names; selecting one updates the main image when a variant image exists.
-            if (colors.isNotEmpty) ...[
-              Text(tr('কালার নির্বাচন করুন','Select Color'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
+            if (images.length > 1) ...[
+              const SizedBox(height: 5),
               SizedBox(
-                height: 67,
-                child: ListView(scrollDirection: Axis.horizontal, children: colors.map((colorName) {
-                  final isSelected = variation == colorName;
-                  final thumb = p.variationImages[colorName] ?? (hasVariationPhotos ? p.image : (images.length > 1 ? images[colors.indexOf(colorName) % images.length] : p.image));
-                  return GestureDetector(
-                    onTap: () => setState(() => variation = colorName),
+                height: 54,
+                child: ListView(scrollDirection: Axis.horizontal, children: List.generate(images.length, (i) =>
+                  GestureDetector(
+                    onTap: () => setState(() { selectedGalleryIndex = i; selectedColorImage = null; }),
                     child: Container(
-                      width: 56,
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(8), border: Border.all(color: isSelected ? gold : Colors.white24, width: isSelected ? 1.5 : 1)),
-                      child: Column(children: [
-                        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(5), child: ProductImage(url: thumb, fit: BoxFit.cover))),
-                        const SizedBox(height: 2),
-                        Text(colorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: isSelected ? lightGold : cream, fontSize: 8)),
-                      ]),
+                      width: 52, margin: const EdgeInsets.only(right: 7), padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(color: black, borderRadius: BorderRadius.circular(7), border: Border.all(color: selectedColorImage == null && safeIndex == i ? gold : Colors.white24)),
+                      child: ClipRRect(borderRadius: BorderRadius.circular(5), child: ProductImage(url: images[i], fit: BoxFit.cover)),
                     ),
-                  );
-                }).toList()),
+                  )),),
               ),
             ],
-            if (p.category == 'Fashion') ...[
+            SizedBox(height: gap),
+            Text(p.name, style: const TextStyle(color: cream, fontSize: 15, height: 1.2, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+              Text('৳${p.price.toStringAsFixed(0)}', style: const TextStyle(color: lightGold, fontSize: 19, fontWeight: FontWeight.bold)),
+              if (p.oldPrice > p.price) Text('৳${p.oldPrice.toStringAsFixed(0)}', style: const TextStyle(color: Colors.white54, fontSize: 11, decoration: TextDecoration.lineThrough)),
+              if (p.oldPrice > p.price) Text('${((p.oldPrice - p.price) / p.oldPrice * 100).round()}% OFF', style: const TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.bold)),
+            ]),
+            const SizedBox(height: 4),
+            Row(children: [
+              Expanded(child: Row(children: [Icon(p.stock > 0 ? Icons.check_circle : Icons.cancel, color: p.stock > 0 ? Colors.green : Colors.redAccent, size: 13), const SizedBox(width: 4), Text(p.stock > 0 ? tr('স্টকে আছে', 'In Stock') : tr('স্টক নেই', 'Out of Stock'), style: const TextStyle(color: lightGold, fontSize: 10))])),
+              const Icon(Icons.star, color: gold, size: 13), const SizedBox(width: 3),
+              Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} (${tr('রিভিউ', 'Reviews')})' : tr('রিভিউ নেই', 'No reviews'), style: const TextStyle(color: lightGold, fontSize: 10)),
+            ]),
+            if (colors.isNotEmpty) ...[
               SizedBox(height: gap),
-              Row(children: [
-                Text(tr('সাইজ','Size'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)),
-                const SizedBox(width: 9),
-                ...['S','M','L','XL','XXL'].map((size) => Padding(padding: const EdgeInsets.only(right: 5), child: compactChoice(size, selectedSize == size, () => setState(() => selectedSize = size)))),
-              ]),
+              Text(tr('কালার নির্বাচন করুন', 'Select Color'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              SizedBox(height: 68, child: ListView(scrollDirection: Axis.horizontal, children: colors.map((colorName) {
+                final selected = variation == colorName;
+                final thumb = p.variationImages[colorName]!;
+                return GestureDetector(
+                  onTap: () => setState(() { variation = colorName; selectedColorImage = thumb; }),
+                  child: Container(width: 58, margin: const EdgeInsets.only(right: 8), padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(8), border: Border.all(color: selected ? gold : Colors.white24)),
+                    child: Column(children: [Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(5), child: ProductImage(url: thumb, fit: BoxFit.cover))), const SizedBox(height: 2), Text(colorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? lightGold : cream, fontSize: 8))]),
+                  ),
+                );
+              }).toList())),
+            ],
+            if (isFashion) ...[
+              SizedBox(height: gap),
+              Row(children: [Text(tr('সাইজ', 'Size'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)), const SizedBox(width: 8), Expanded(child: Wrap(spacing: 5, runSpacing: 4, children: sizeOptions.map((size) => compactChoice(size, selectedSize == size, () => setState(() => selectedSize = size))).toList()))]),
             ],
             SizedBox(height: gap),
             Row(children: [
-              Text(tr('পরিমাণ','Quantity'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)),
-              const Spacer(),
-              IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero,
-                onPressed: quantity > 1 ? () { setState(() => quantity--); _loadShipping(); } : null,
-                icon: const Icon(Icons.remove_circle_outline, color: gold, size: 19)),
+              Text(tr('পরিমাণ', 'Quantity'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)), const Spacer(),
+              IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero, onPressed: quantity > 1 ? () { setState(() => quantity--); _loadShipping(); } : null, icon: const Icon(Icons.remove_circle_outline, color: gold, size: 19)),
               Text('$quantity', style: const TextStyle(color: cream, fontSize: 13, fontWeight: FontWeight.bold)),
-              IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero,
-                onPressed: quantity < p.stock ? () { setState(() => quantity++); _loadShipping(); } : null,
-                icon: const Icon(Icons.add_circle_outline, color: gold, size: 19)),
+              IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero, onPressed: quantity < p.stock ? () { setState(() => quantity++); _loadShipping(); } : null, icon: const Icon(Icons.add_circle_outline, color: gold, size: 19)),
             ]),
             SizedBox(height: gap),
             Row(children: [
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('কার্টে যোগ করুন','ADD TO CART'), p.stock > 0 ? () => widget.onAdd(p, p.category == 'Fashion' ? '$variation / Size: $selectedSize' : variation, quantity) : null))),
+              Expanded(child: SizedBox(height: 39, child: goldButton(tr('কার্টে যোগ করুন', 'ADD TO CART'), p.stock > 0 ? () => widget.onAdd(p, isFashion ? '$variation / Size: $selectedSize' : variation, quantity) : null))),
               const SizedBox(width: 8),
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('এখনই কিনুন','BUY NOW'), p.stock > 0 ? () => widget.onBuyNow(p, p.category == 'Fashion' ? '$variation / Size: $selectedSize' : variation, quantity) : null))),
+              Expanded(child: SizedBox(height: 39, child: goldButton(tr('এখনই কিনুন', 'BUY NOW'), p.stock > 0 ? () => widget.onBuyNow(p, isFashion ? '$variation / Size: $selectedSize' : variation, quantity) : null))),
             ]),
             SizedBox(height: gap),
             _shippingPanel(),
             SizedBox(height: gap),
-            Row(children: [
-              Expanded(child: Text(tr('বিবরণ','Description'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold))),
-              TextButton(
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 5), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                onPressed: () => showModalBottomSheet(context: context, backgroundColor: panel, isScrollControlled: true,
-                  builder: (ctx) => SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: SingleChildScrollView(child: Text(p.description.isEmpty ? tr('বিবরণ পাওয়া যায়নি','No description available') : p.description, style: const TextStyle(color: cream, height: 1.4)))))),
-                child: Text(tr('আরও দেখুন','View More'), style: const TextStyle(color: lightGold, fontSize: 10)),
-              ),
-            ]),
+            Row(children: [Expanded(child: Text(tr('বিবরণ', 'Description'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold))), TextButton(
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 5), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              onPressed: () => showModalBottomSheet(context: context, backgroundColor: panel, isScrollControlled: true, builder: (ctx) => SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: SingleChildScrollView(child: Text(p.description.isEmpty ? tr('বিবরণ পাওয়া যায়নি', 'No description available') : p.description, style: const TextStyle(color: cream, height: 1.4)))))),
+              child: Text(tr('আরও দেখুন', 'View More'), style: const TextStyle(color: lightGold, fontSize: 10)),
+            )]),
             if (p.description.isNotEmpty) Text(p.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 10, height: 1.25)),
             SizedBox(height: gap),
-            Text(tr('কাস্টমার রিভিউ','Customer Reviews'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
-            Text(p.rating > 0 ? '★ ${p.rating.toStringAsFixed(1)}' : tr('এখনও কোনো রিভিউ নেই','No reviews yet'), style: const TextStyle(color: lightGold, fontSize: 10)),
+            Text(tr('কাস্টমার রিভিউ', 'Customer Reviews'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
+            Text(p.rating > 0 ? '★ ${p.rating.toStringAsFixed(1)}' : tr('এখনও কোনো রিভিউ নেই', 'No reviews yet'), style: const TextStyle(color: lightGold, fontSize: 10)),
             if (related.isNotEmpty) ...[
-              SizedBox(height: gap),
-              Text(tr('সম্পর্কিত পণ্য','Related Products'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
-              ...related.take(4).map((x) => ListTile(
-                dense: true, contentPadding: EdgeInsets.zero,
-                leading: SizedBox(width: 42, height: 42, child: ProductImage(url: x.image, fit: BoxFit.cover)),
-                title: Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontSize: 11)),
-                subtitle: Text('৳${x.price.toStringAsFixed(0)}', style: const TextStyle(color: gold, fontSize: 10)),
-                trailing: const Icon(Icons.arrow_forward_ios, color: gold, size: 13),
-                onTap: () => widget.onOpenProduct(x),
-              )),
+              SizedBox(height: gap), Text(tr('সম্পর্কিত পণ্য', 'Related Products'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
+              ...related.take(4).map((x) => ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: SizedBox(width: 42, height: 42, child: ProductImage(url: x.image, fit: BoxFit.cover)), title: Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontSize: 11)), subtitle: Text('৳${x.price.toStringAsFixed(0)}', style: const TextStyle(color: gold, fontSize: 10)), trailing: const Icon(Icons.arrow_forward_ios, color: gold, size: 13), onTap: () => widget.onOpenProduct(x))),
             ],
           ],
         );
