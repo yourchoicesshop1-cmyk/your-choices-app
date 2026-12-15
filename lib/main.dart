@@ -1658,13 +1658,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
         const Divider(color:gold),const SectionTitle('Delivery & Payment'),Text('Delivery: $delivery'), ...sourceGroups.entries.map((entry)=>Text('${entry.key}: ৳${entry.value.fold<double>(0,(sum,item)=>sum+item.shippingFee).toStringAsFixed(2)}')),Text('Payment: $payment'),
       ]))),const SizedBox(height:16),goldButton(submitting?'PLEASE WAIT...':'CONFIRM YOUR ORDER',submitting?null:confirm),
     ],
-    
-    const SizedBox(height: 14),
-const Text(
-  "Shipping fees shown here are carried forward from the selected Product Details methods. Live alternative-method changes at checkout require the server to return each source's available options.",
-  textAlign: TextAlign.center,
-  style: TextStyle(color: Colors.grey, fontSize: 10),
-),
+    const SizedBox(height:14),const Text("Shipping fees shown here are carried forward from the selected Product Details methods. Live alternative-method changes at checkout require the server to return each source's available options.",textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
+  ]));
+}
 
 class OrdersPage extends StatelessWidget {
   final List<ShopOrder> orders;
