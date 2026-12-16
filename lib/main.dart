@@ -549,9 +549,11 @@ class AuthApiService {
     return <String, dynamic>{};
   }
 
-  static Future<Map<String, dynamic>> login(String email, String password) async {
+  static Future<Map<String, dynamic>> login(String identifier, String password) async {
+    final value = identifier.trim();
+    if (value.isEmpty) throw Exception('ইমেইল অথবা আন্তর্জাতিক ফরম্যাটে মোবাইল নম্বর লিখুন।');
     final result = await _send('POST', '/login', data: {
-      'email': email.trim().toLowerCase(),
+      'identifier': value.contains('@') ? value.toLowerCase() : value,
       'password': password,
     });
     final token = result['token']?.toString() ?? '';
@@ -562,27 +564,34 @@ class AuthApiService {
 
   static Future<Map<String, dynamic>> register({
     required String name,
-    required String email,
+    String email = '',
+    String phone = '',
     required String password,
   }) async {
-    final result = await _send('POST', '/register', data: {
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanPhone = phone.trim();
+    if ((cleanEmail.isEmpty && cleanPhone.isEmpty) ||
+        (cleanEmail.isNotEmpty && cleanPhone.isNotEmpty)) {
+      throw Exception('রেজিস্ট্রেশনের জন্য ইমেইল অথবা মোবাইল নম্বর—যেকোনো একটি দিন।');
+    }
+    final data = <String, dynamic>{
       'name': name.trim(),
-      'email': email.trim().toLowerCase(),
       'password': password,
       'password_confirmation': password,
-    });
+    };
+    if (cleanEmail.isNotEmpty) data['email'] = cleanEmail;
+    if (cleanPhone.isNotEmpty) data['phone'] = cleanPhone;
+
+    final result = await _send('POST', '/register', data: data);
     final token = result['token']?.toString() ?? '';
-    if (token.isEmpty) throw Exception('Registration response did not include an API token.');
+    if (token.isEmpty) {
+      if (result['verification_id'] != null || result['channel'] != null) {
+        throw Exception('Laravel সার্ভার এখনো Registration OTP বাধ্যতামূলক রেখেছে। অ্যাপে OTP স্ক্রিন বন্ধ আছে, তাই সার্ভারের OTP নিয়ম বন্ধ না করা পর্যন্ত নতুন অ্যাকাউন্টে লগইন করা যাবে না।');
+      }
+      throw Exception('Registration response did not include an API token.');
+    }
     await saveToken(token);
     return _userFrom(result);
-  }
-
-  static Future<void> resendOtp() async {
-    await _send('POST', '/otp/resend', authenticated: true);
-  }
-
-  static Future<Map<String, dynamic>> verifyOtp(String otp) async {
-    return _send('POST', '/otp/verify', data: {'otp': otp.trim()}, authenticated: true);
   }
 
   static Future<Map<String, dynamic>> profile() async =>
@@ -1572,120 +1581,253 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 }
 
 class AuthPage extends StatefulWidget {
-  final Function(String,String,String) onSuccess;
-  const AuthPage({super.key,required this.onSuccess});
-  @override State<AuthPage> createState()=>_AuthPageState();
+  final Function(String, String, String) onSuccess;
+  const AuthPage({super.key, required this.onSuccess});
+  @override
+  State<AuthPage> createState() => _AuthPageState();
 }
 
 class _AuthPageState extends State<AuthPage> {
-  final identifier=TextEditingController(), password=TextEditingController();
-  final name=TextEditingController(), email=TextEditingController(), otp=TextEditingController();
-  String mode='options';
-  bool obscure=true, busy=false;
-  Map<String,dynamic> pendingUser={};
+  final identifier = TextEditingController();
+  final password = TextEditingController();
+  final name = TextEditingController();
+  final email = TextEditingController();
+  final phone = TextEditingController();
+  final confirmController = TextEditingController();
+
+  String mode = 'options';
+  String registrationMethod = 'email';
+  bool obscure = true;
+  bool busy = false;
 
   void message(String value) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
-  Widget field(TextEditingController c,String label,IconData icon,{bool secret=false,Widget? suffix}) =>
-      appInput(c,label,icon,obscure:secret,suffix:suffix);
+
+  Widget field(
+    TextEditingController controller,
+    String label,
+    IconData icon, {
+    bool secret = false,
+    Widget? suffix,
+    TextInputType? keyboardType,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      controller: controller,
+      obscureText: secret,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, color: gold),
+        suffixIcon: suffix,
+        filled: true,
+        fillColor: black,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: gold.withOpacity(.35)),
+        ),
+      ),
+    ),
+  );
 
   Future<void> login() async {
-    final e=identifier.text.trim(), pass=password.text;
-    if(e.isEmpty || pass.isEmpty) { message('ইমেইল ও পাসওয়ার্ড লিখুন।'); return; }
-    setState(()=>busy=true);
+    final value = identifier.text.trim();
+    final pass = password.text;
+    if (value.isEmpty || pass.isEmpty) {
+      message('ইমেইল অথবা মোবাইল নম্বর এবং পাসওয়ার্ড লিখুন।');
+      return;
+    }
+    if (!value.contains('@') && !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(value)) {
+      message('মোবাইল নম্বর country code-সহ লিখুন। উদাহরণ: +9665XXXXXXXX');
+      return;
+    }
+    setState(() => busy = true);
     try {
-      final user=await AuthApiService.login(e,pass);
-      widget.onSuccess((user['name'] ?? '').toString(), (user['email'] ?? e).toString(), (user['mobile'] ?? user['phone'] ?? '').toString());
-      if(mounted) Navigator.pop(context,true);
-    } catch(error) { message(error.toString().replaceFirst('Exception: ','')); }
-    finally { if(mounted) setState(()=>busy=false); }
+      final user = await AuthApiService.login(value, pass);
+      final userEmail = (user['email'] ?? (value.contains('@') ? value : '')).toString();
+      final userPhone = (user['phone'] ?? user['mobile'] ?? (value.contains('@') ? '' : value)).toString();
+      widget.onSuccess((user['name'] ?? '').toString(), userEmail, userPhone);
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      message(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   Future<void> startRegistration() async {
-    final n=name.text.trim(), e=email.text.trim().toLowerCase(), pass=password.text, confirm=confirmController.text;
-    if(n.isEmpty || e.isEmpty || pass.isEmpty || confirm.isEmpty) { message('সব ঘর পূরণ করুন।'); return; }
-    if(!e.contains('@') || !e.contains('.')) { message('সঠিক ইমেইল লিখুন।'); return; }
-    if(pass.length<8) { message('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।'); return; }
-    if(pass!=confirm) { message('দুটি পাসওয়ার্ড মিলছে না।'); return; }
-    setState(()=>busy=true);
+    final n = name.text.trim();
+    final e = email.text.trim().toLowerCase();
+    final p = phone.text.trim();
+    final pass = password.text;
+    final confirm = confirmController.text;
+    final useEmail = registrationMethod == 'email';
+
+    if (n.isEmpty || pass.isEmpty || confirm.isEmpty ||
+        (useEmail ? e.isEmpty : p.isEmpty)) {
+      message('সব প্রয়োজনীয় ঘর পূরণ করুন।');
+      return;
+    }
+    if (useEmail && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) {
+      message('সঠিক ইমেইল লিখুন।');
+      return;
+    }
+    if (!useEmail && !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(p)) {
+      message('মোবাইল নম্বর country code-সহ লিখুন। উদাহরণ: +9665XXXXXXXX');
+      return;
+    }
+    if (pass.length < 8) {
+      message('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।');
+      return;
+    }
+    if (pass != confirm) {
+      message('দুটি পাসওয়ার্ড মিলছে না।');
+      return;
+    }
+
+    setState(() => busy = true);
     try {
-      pendingUser=await AuthApiService.register(name:n,email:e,password:pass);
-      // Registration returns a Sanctum token. Resend OTP then creates the UserOtp
-      // record and emails the six-digit code using the authenticated endpoint.
-      otp.clear();
-      if(mounted) setState(()=>mode='registerOtp');
-      try {
-        await AuthApiService.resendOtp();
-        message('আপনার ইমেইলে OTP পাঠানো হয়েছে।');
-      } catch(error) {
-        message('অ্যাকাউন্ট তৈরি হয়েছে, কিন্তু OTP পাঠানো যায়নি: ${error.toString().replaceFirst('Exception: ','')}');
-      }
-    } catch(error) { message(error.toString().replaceFirst('Exception: ','')); }
-    finally { if(mounted) setState(()=>busy=false); }
+      final user = await AuthApiService.register(
+        name: n,
+        email: useEmail ? e : '',
+        phone: useEmail ? '' : p,
+        password: pass,
+      );
+      widget.onSuccess(
+        (user['name'] ?? n).toString(),
+        (user['email'] ?? (useEmail ? e : '')).toString(),
+        (user['phone'] ?? user['mobile'] ?? (useEmail ? '' : p)).toString(),
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      message(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
-  final confirmController=TextEditingController();
-
-  Future<void> verifyRegistration() async {
-    if(otp.text.trim().length!=6) { message('৬ সংখ্যার OTP লিখুন।'); return; }
-    setState(()=>busy=true);
-    try {
-      await AuthApiService.verifyOtp(otp.text);
-      final userName=(pendingUser['name'] ?? name.text.trim()).toString();
-      final userEmail=(pendingUser['email'] ?? email.text.trim()).toString();
-      final userPhone=(pendingUser['mobile'] ?? pendingUser['phone'] ?? '').toString();
-      widget.onSuccess(userName,userEmail,userPhone);
-      if(mounted) Navigator.pop(context,true);
-    } catch(error) { message(error.toString().replaceFirst('Exception: ','')); }
-    finally { if(mounted) setState(()=>busy=false); }
-  }
-
-  Future<void> resendCode() async {
-    setState(()=>busy=true);
-    try { await AuthApiService.resendOtp(); message('নতুন OTP আপনার ইমেইলে পাঠানো হয়েছে।'); }
-    catch(error) { message(error.toString().replaceFirst('Exception: ','')); }
-    finally { if(mounted) setState(()=>busy=false); }
-  }
-
-  @override void dispose() {
-    identifier.dispose(); password.dispose(); name.dispose(); email.dispose(); otp.dispose(); confirmController.dispose();
+  @override
+  void dispose() {
+    identifier.dispose();
+    password.dispose();
+    name.dispose();
+    email.dispose();
+    phone.dispose();
+    confirmController.dispose();
     super.dispose();
   }
 
-  @override Widget build(BuildContext context) {
-    final title=mode=='register'?'Create Your Account':mode=='registerOtp'?'OTP Verification':mode=='login'?'Login to Your Account':'Welcome to Your Choices';
-    return Scaffold(backgroundColor:black,body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:AnimatedSwitcher(duration:const Duration(milliseconds:280),child:Container(key:ValueKey(mode),width:520,padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.55))),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      const Icon(Icons.workspace_premium,color:gold,size:58),const SizedBox(height:10),
-      const Text('YOUR CHOICES',textAlign:TextAlign.center,style:TextStyle(color:gold,fontSize:23,letterSpacing:2,fontWeight:FontWeight.bold)),
-      const SizedBox(height:7),Text(title,textAlign:TextAlign.center,style:const TextStyle(color:lightGold,fontSize:18,fontWeight:FontWeight.bold)),
-      const SizedBox(height:20),
-      if(mode=='options')...[
-        const Text('Sign in to your account or create a new account.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70)),const SizedBox(height:20),
-        goldButton('SIGN IN / LOGIN',()=>setState(()=>mode='login')),const SizedBox(height:10),
-        OutlinedButton(onPressed:busy?null:()=>setState(()=>mode='register'),style:OutlinedButton.styleFrom(foregroundColor:lightGold,side:const BorderSide(color:gold),padding:const EdgeInsets.symmetric(vertical:15)),child:const Text('CREATE ACCOUNT / SIGN UP')),
-      ] else if(mode=='login')...[
-        field(identifier,'Email Address',Icons.email_outlined),
-        field(password,'Password',Icons.lock_outline,secret:obscure,suffix:IconButton(onPressed:()=>setState(()=>obscure=!obscure),icon:Icon(obscure?Icons.visibility:Icons.visibility_off,color:gold))),
-        Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>message('Password reset API আছে, তবে এর request format এখনো যাচাই করা হয়নি। ওয়েবসাইট থেকে Forgot Password ব্যবহার করুন।'),child:const Text('Forgot Password?',style:TextStyle(color:lightGold)))),
-        goldButton(busy?'PLEASE WAIT...':'SIGN IN',busy?null:login),const SizedBox(height:8),
-        TextButton(onPressed:busy?null:()=>setState(()=>mode='register'),child:const Text('CREATE A NEW ACCOUNT',style:TextStyle(color:lightGold,fontWeight:FontWeight.bold))),
-      ] else if(mode=='register')...[
-        field(name,'Full Name',Icons.person_outline),field(email,'Email Address',Icons.email_outlined),
-        field(password,'Password',Icons.lock_outline,secret:obscure),field(confirmController,'Confirm Password',Icons.lock_reset,secret:true),
-        const SizedBox(height:8),goldButton(busy?'PLEASE WAIT...':'CREATE ACCOUNT',busy?null:startRegistration),
-        TextButton(onPressed:busy?null:()=>setState(()=>mode='login'),child:const Text('ALREADY HAVE AN ACCOUNT? SIGN IN',style:TextStyle(color:lightGold))),
-      ] else if(mode=='registerOtp')...[
-        const Text('Enter the six-digit code sent to your email address.',textAlign:TextAlign.center,style:TextStyle(color:lightGold)),
-        field(otp,'6 Digit Email OTP Code',Icons.verified_user),
-        goldButton(busy?'PLEASE WAIT...':'VERIFY EMAIL',busy?null:verifyRegistration),
-        TextButton(onPressed:busy?null:resendCode,child:const Text('RESEND OTP',style:TextStyle(color:lightGold))),
-      ],
-      const SizedBox(height:12),
-      const Text('Secure connection to yourchoices.shop',textAlign:TextAlign.center,style:TextStyle(color:Colors.grey,fontSize:10)),
-      if(mode!='options' && mode!='registerOtp')TextButton(onPressed:busy?null:()=>setState(()=>mode='options'),child:const Text('BACK',style:TextStyle(color:lightGold))),
-    ])))))));
+  @override
+  Widget build(BuildContext context) {
+    final title = mode == 'register'
+        ? 'Create Your Account'
+        : mode == 'login'
+            ? 'Login to Your Account'
+            : 'Welcome to Your Choices';
+
+    return Scaffold(
+      backgroundColor: black,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              child: Container(
+                key: ValueKey(mode),
+                width: 520,
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  color: panel,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: gold.withOpacity(.55)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Icon(Icons.workspace_premium, color: gold, size: 58),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'YOUR CHOICES',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: gold, fontSize: 23, letterSpacing: 2, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(title, textAlign: TextAlign.center,
+                      style: const TextStyle(color: lightGold, fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 20),
+                    if (mode == 'options') ...[
+                      const Text('Sign in to your account or create a new account.', textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white70)),
+                      const SizedBox(height: 20),
+                      goldButton('SIGN IN / LOGIN', () => setState(() => mode = 'login')),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: busy ? null : () => setState(() => mode = 'register'),
+                        style: OutlinedButton.styleFrom(foregroundColor: lightGold, side: const BorderSide(color: gold), padding: const EdgeInsets.symmetric(vertical: 15)),
+                        child: const Text('CREATE ACCOUNT / SIGN UP'),
+                      ),
+                    ] else if (mode == 'login') ...[
+                      field(identifier, 'Email Address or Mobile Number', Icons.person_outline,
+                        keyboardType: TextInputType.emailAddress),
+                      field(password, 'Password', Icons.lock_outline, secret: obscure,
+                        suffix: IconButton(
+                          onPressed: () => setState(() => obscure = !obscure),
+                          icon: Icon(obscure ? Icons.visibility : Icons.visibility_off, color: gold),
+                        )),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () => message('Password reset is not connected in this app version. Please use Forgot Password on the website.'),
+                          child: const Text('Forgot Password?', style: TextStyle(color: lightGold)),
+                        ),
+                      ),
+                      goldButton(busy ? 'PLEASE WAIT...' : 'SIGN IN', busy ? null : login),
+                      const SizedBox(height: 8),
+                      TextButton(onPressed: busy ? null : () => setState(() => mode = 'register'),
+                        child: const Text('CREATE A NEW ACCOUNT', style: TextStyle(color: lightGold, fontWeight: FontWeight.bold))),
+                    ] else ...[
+                      field(name, 'Full Name', Icons.person_outline),
+                      const Text('Register using either email or mobile number', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: 'email', label: Text('Email'), icon: Icon(Icons.email_outlined)),
+                          ButtonSegment(value: 'phone', label: Text('Mobile'), icon: Icon(Icons.phone_outlined)),
+                        ],
+                        selected: {registrationMethod},
+                        onSelectionChanged: busy ? null : (value) => setState(() => registrationMethod = value.first),
+                        style: SegmentedButton.styleFrom(foregroundColor: lightGold, selectedForegroundColor: black, selectedBackgroundColor: gold),
+                      ),
+                      const SizedBox(height: 12),
+                      if (registrationMethod == 'email')
+                        field(email, 'Email Address', Icons.email_outlined, keyboardType: TextInputType.emailAddress)
+                      else
+                        field(phone, 'Mobile Number (+country code)', Icons.phone_outlined, keyboardType: TextInputType.phone),
+                      field(password, 'Password', Icons.lock_outline, secret: obscure),
+                      field(confirmController, 'Confirm Password', Icons.lock_reset, secret: true),
+                      const SizedBox(height: 8),
+                      goldButton(busy ? 'PLEASE WAIT...' : 'CREATE ACCOUNT', busy ? null : startRegistration),
+                      TextButton(onPressed: busy ? null : () => setState(() => mode = 'login'),
+                        child: const Text('ALREADY HAVE AN ACCOUNT? SIGN IN', style: TextStyle(color: lightGold))),
+                    ],
+                    const SizedBox(height: 12),
+                    const Text('Secure connection to yourchoices.shop', textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey, fontSize: 10)),
+                    if (mode != 'options')
+                      TextButton(onPressed: busy ? null : () => setState(() => mode = 'options'),
+                        child: const Text('BACK', style: TextStyle(color: lightGold))),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
