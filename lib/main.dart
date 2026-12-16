@@ -90,7 +90,7 @@ String _mapWebsiteCategoryToApp(String rawCategory, String productName) {
 void main() => runApp(const YourChoicesApp());
 
 // Product catalogue and email/password authentication use the Your Choices Laravel API.
-// Version 10: removes the website URL from the three-second intro and places the owners' names in small text at the bottom. Preserves the approved Product Details layout and automatic category matching. Checkout source splitting is a local preview; server-side order submission still needs the matching Laravel endpoint update.
+// Version 11: combines the approved compact Product Details layout, independent gallery thumbnails, compact color/size selectors, source-specific shipping/affiliate information, and purchase buttons directly below shipping. Authentication uses email-or-phone login and no-OTP registration. Checkout/order submission remains dependent on the Laravel order API integration.
 
 class Product {
   final int id;
@@ -564,31 +564,22 @@ class AuthApiService {
 
   static Future<Map<String, dynamic>> register({
     required String name,
-    String email = '',
-    String phone = '',
+    required String email,
+    required String phone,
     required String password,
   }) async {
     final cleanEmail = email.trim().toLowerCase();
     final cleanPhone = phone.trim();
-    if ((cleanEmail.isEmpty && cleanPhone.isEmpty) ||
-        (cleanEmail.isNotEmpty && cleanPhone.isNotEmpty)) {
-      throw Exception('রেজিস্ট্রেশনের জন্য ইমেইল অথবা মোবাইল নম্বর—যেকোনো একটি দিন।');
-    }
-    final data = <String, dynamic>{
+    final result = await _send('POST', '/register', data: {
       'name': name.trim(),
+      'email': cleanEmail,
+      'phone': cleanPhone,
       'password': password,
       'password_confirmation': password,
-    };
-    if (cleanEmail.isNotEmpty) data['email'] = cleanEmail;
-    if (cleanPhone.isNotEmpty) data['phone'] = cleanPhone;
-
-    final result = await _send('POST', '/register', data: data);
+    });
     final token = result['token']?.toString() ?? '';
     if (token.isEmpty) {
-      if (result['verification_id'] != null || result['channel'] != null) {
-        throw Exception('Laravel সার্ভার এখনো Registration OTP বাধ্যতামূলক রেখেছে। অ্যাপে OTP স্ক্রিন বন্ধ আছে, তাই সার্ভারের OTP নিয়ম বন্ধ না করা পর্যন্ত নতুন অ্যাকাউন্টে লগইন করা যাবে না।');
-      }
-      throw Exception('Registration response did not include an API token.');
+      throw Exception('Registration সফল হলেও Laravel API login token দেয়নি। RegisterController আপডেট হয়েছে কি না পরীক্ষা করুন।');
     }
     await saveToken(token);
     return _userFrom(result);
@@ -1244,6 +1235,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   }
 
   bool _canPurchase() {
+    if (normalizedProductSource(widget.product.source) == 'aliexpress') return true;
     if (_loadingShipping || _selectedShippingMethod == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
         tr('অর্ডারের আগে API থেকে একটি শিপিং মেথড নির্বাচন করুন।','Please load and select a shipping method before ordering.'),
@@ -1532,6 +1524,13 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             ],
             SizedBox(height: gap),
             Row(children: [
+              Text(tr('পরিমাণ', 'Quantity'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)), const Spacer(),
+              IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero, onPressed: quantity > 1 ? () { setState(() => quantity--); _loadShipping(); } : null, icon: const Icon(Icons.remove_circle_outline, color: gold, size: 19)),
+              Text('$quantity', style: const TextStyle(color: cream, fontSize: 13, fontWeight: FontWeight.bold)),
+              IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero, onPressed: quantity < p.stock ? () { setState(() => quantity++); _loadShipping(); } : null, icon: const Icon(Icons.add_circle_outline, color: gold, size: 19)),
+            ]),
+            SizedBox(height: gap),
+            Row(children: [
               const Icon(Icons.local_shipping_outlined, color: gold, size: 15),
               const SizedBox(width: 5),
               Text(tr('Estimated Delivery', 'Estimated Delivery'),
@@ -1541,21 +1540,21 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             if (normalizedProductSource(p.source) == 'aliexpress') _affiliatePanel() else _shippingPanel(),
             SizedBox(height: gap),
             Row(children: [
-              Text(tr('পরিমাণ', 'Quantity'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)), const Spacer(),
-              IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero, onPressed: quantity > 1 ? () { setState(() => quantity--); _loadShipping(); } : null, icon: const Icon(Icons.remove_circle_outline, color: gold, size: 19)),
-              Text('$quantity', style: const TextStyle(color: cream, fontSize: 13, fontWeight: FontWeight.bold)),
-              IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 30, height: 30), padding: EdgeInsets.zero, onPressed: quantity < p.stock ? () { setState(() => quantity++); _loadShipping(); } : null, icon: const Icon(Icons.add_circle_outline, color: gold, size: 19)),
-            ]),
-            SizedBox(height: gap),
-            if (normalizedProductSource(p.source) == 'aliexpress') ...[
-              SizedBox(height: 39, child: goldButton(tr('AliExpress Affiliate Link কপি করুন', 'COPY ALIEXPRESS AFFILIATE LINK'), p.affiliateUrl.trim().isNotEmpty ? () async {
-                await Clipboard.setData(ClipboardData(text: p.affiliateUrl.trim()));
-                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Affiliate Link কপি হয়েছে।', 'Affiliate link copied.'))));
-              } : null)),
-            ] else Row(children: [
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('কার্টে যোগ করুন', 'ADD TO CART'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onAdd(p, '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(2)} / ETA: ${m.deliveryTime} / Currency: ${m.currency}', quantity); } : null))),
+              Expanded(child: SizedBox(height: 39, child: goldButton(tr('কার্টে যোগ করুন', 'ADD TO CART'), p.stock > 0 && (normalizedProductSource(p.source) == 'aliexpress' || _selectedShippingMethod != null) ? () {
+                final isAliExpress = normalizedProductSource(p.source) == 'aliexpress';
+                if (!isAliExpress && !_canPurchase()) return;
+                final base = '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''}';
+                final details = isAliExpress ? '$base / Affiliate Link: ${p.affiliateUrl}' : '$base / Shipping: ${_selectedShippingMethod!.name} / Fee: ${_selectedShippingMethod!.fee.toStringAsFixed(2)} / ETA: ${_selectedShippingMethod!.deliveryTime} / Currency: ${_selectedShippingMethod!.currency}';
+                widget.onAdd(p, details, quantity);
+              } : null))),
               const SizedBox(width: 8),
-              Expanded(child: SizedBox(height: 39, child: goldButton(tr('এখনই কিনুন', 'BUY NOW'), p.stock > 0 && _selectedShippingMethod != null ? () { if (!_canPurchase()) return; final m = _selectedShippingMethod!; widget.onBuyNow(p, '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''} / Shipping: ${m.name} / Fee: ${m.fee.toStringAsFixed(2)} / ETA: ${m.deliveryTime} / Currency: ${m.currency}', quantity); } : null))),
+              Expanded(child: SizedBox(height: 39, child: goldButton(tr('এখনই কিনুন', 'BUY NOW'), p.stock > 0 && (normalizedProductSource(p.source) == 'aliexpress' || _selectedShippingMethod != null) ? () {
+                final isAliExpress = normalizedProductSource(p.source) == 'aliexpress';
+                if (!isAliExpress && !_canPurchase()) return;
+                final base = '${variation == 'Default' ? '' : variation}${selectedSize.isNotEmpty ? ' / Size: $selectedSize' : ''}';
+                final details = isAliExpress ? '$base / Affiliate Link: ${p.affiliateUrl}' : '$base / Shipping: ${_selectedShippingMethod!.name} / Fee: ${_selectedShippingMethod!.fee.toStringAsFixed(2)} / ETA: ${_selectedShippingMethod!.deliveryTime} / Currency: ${_selectedShippingMethod!.currency}';
+                widget.onBuyNow(p, details, quantity);
+              } : null))),
             ]),
             SizedBox(height: gap),
             Row(children: [Expanded(child: Text(tr('বিবরণ', 'Description'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold))), TextButton(
@@ -1596,7 +1595,6 @@ class _AuthPageState extends State<AuthPage> {
   final confirmController = TextEditingController();
 
   String mode = 'options';
-  String registrationMethod = 'email';
   bool obscure = true;
   bool busy = false;
 
@@ -1664,19 +1662,17 @@ class _AuthPageState extends State<AuthPage> {
     final p = phone.text.trim();
     final pass = password.text;
     final confirm = confirmController.text;
-    final useEmail = registrationMethod == 'email';
 
-    if (n.isEmpty || pass.isEmpty || confirm.isEmpty ||
-        (useEmail ? e.isEmpty : p.isEmpty)) {
-      message('সব প্রয়োজনীয় ঘর পূরণ করুন।');
+    if (n.isEmpty || e.isEmpty || p.isEmpty || pass.isEmpty || confirm.isEmpty) {
+      message('নাম, ইমেইল, মোবাইল নম্বর ও পাসওয়ার্ড—সব ঘর পূরণ করুন।');
       return;
     }
-    if (useEmail && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) {
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) {
       message('সঠিক ইমেইল লিখুন।');
       return;
     }
-    if (!useEmail && !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(p)) {
-      message('মোবাইল নম্বর country code-সহ লিখুন। উদাহরণ: +9665XXXXXXXX');
+    if (!RegExp(r'^\+?[1-9]\d{7,14}$').hasMatch(p)) {
+      message('সঠিক মোবাইল নম্বর country code-সহ লিখুন। উদাহরণ: +9665XXXXXXXX');
       return;
     }
     if (pass.length < 8) {
@@ -1692,14 +1688,14 @@ class _AuthPageState extends State<AuthPage> {
     try {
       final user = await AuthApiService.register(
         name: n,
-        email: useEmail ? e : '',
-        phone: useEmail ? '' : p,
+        email: e,
+        phone: p,
         password: pass,
       );
       widget.onSuccess(
         (user['name'] ?? n).toString(),
-        (user['email'] ?? (useEmail ? e : '')).toString(),
-        (user['phone'] ?? user['mobile'] ?? (useEmail ? '' : p)).toString(),
+        (user['email'] ?? e).toString(),
+        (user['phone'] ?? user['mobile'] ?? p).toString(),
       );
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
@@ -1791,22 +1787,10 @@ class _AuthPageState extends State<AuthPage> {
                         child: const Text('CREATE A NEW ACCOUNT', style: TextStyle(color: lightGold, fontWeight: FontWeight.bold))),
                     ] else ...[
                       field(name, 'Full Name', Icons.person_outline),
-                      const Text('Register using either email or mobile number', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      const Text('Create your account with both email and mobile number. OTP verification is disabled.', style: TextStyle(color: Colors.white70, fontSize: 12)),
                       const SizedBox(height: 8),
-                      SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(value: 'email', label: Text('Email'), icon: Icon(Icons.email_outlined)),
-                          ButtonSegment(value: 'phone', label: Text('Mobile'), icon: Icon(Icons.phone_outlined)),
-                        ],
-                        selected: {registrationMethod},
-                        onSelectionChanged: busy ? null : (value) => setState(() => registrationMethod = value.first),
-                        style: SegmentedButton.styleFrom(foregroundColor: lightGold, selectedForegroundColor: black, selectedBackgroundColor: gold),
-                      ),
-                      const SizedBox(height: 12),
-                      if (registrationMethod == 'email')
-                        field(email, 'Email Address', Icons.email_outlined, keyboardType: TextInputType.emailAddress)
-                      else
-                        field(phone, 'Mobile Number (+country code)', Icons.phone_outlined, keyboardType: TextInputType.phone),
+                      field(email, 'Email Address', Icons.email_outlined, keyboardType: TextInputType.emailAddress),
+                      field(phone, 'Mobile Number (+country code)', Icons.phone_outlined, keyboardType: TextInputType.phone),
                       field(password, 'Password', Icons.lock_outline, secret: obscure),
                       field(confirmController, 'Confirm Password', Icons.lock_reset, secret: true),
                       const SizedBox(height: 8),
