@@ -312,7 +312,7 @@ class ProductApiService {
         throw Exception('Product list was not found in API response');
       }
       final list = (results['data'] as List)
-          .whereType()
+          .whereType<Map>()
           .map((item) => Product.fromJson(Map<String, dynamic>.from(item)))
           .where((product) => product.id > 0 && product.name.isNotEmpty)
           .toList();
@@ -494,7 +494,7 @@ class AuthApiService {
     await prefs.remove(_tokenKey);
   }
 
-  static Future> _send(
+  static Future<Map<String, dynamic>> _send(
     String method,
     String path, {
     Map<String, dynamic>? data,
@@ -547,7 +547,7 @@ class AuthApiService {
     return <String, dynamic>{};
   }
 
-  static Future> login(String identifier, String password) async {
+  static Future<Map<String, dynamic>> login(String identifier, String password) async {
     final value = identifier.trim();
     if (value.isEmpty) throw Exception('ইমেইল অথবা আন্তর্জাতিক ফরম্যাটে মোবাইল নম্বর লিখুন।');
     final result = await _send('POST', '/login', data: {
@@ -560,7 +560,7 @@ class AuthApiService {
     return _userFrom(result);
   }
 
-  static Future> register({
+  static Future<Map<String, dynamic>> register({
     required String name,
     required String email,
     required String phone,
@@ -583,7 +583,7 @@ class AuthApiService {
     return _userFrom(result);
   }
 
-  static Future> profile() async =>
+  static Future<Map<String, dynamic>> profile() async =>
       _send('GET', '/profile', authenticated: true);
 
   static Future<void> logout() async {
