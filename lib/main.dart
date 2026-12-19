@@ -502,7 +502,8 @@ class AuthApiService {
   }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     try {
-      final request = await client.openUrl(method, Uri.parse('$baseUrl$path'))
+      final request = await client
+          .openUrl(method, Uri.parse('$baseUrl$path'))
           .timeout(const Duration(seconds: 25));
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
@@ -517,8 +518,11 @@ class AuthApiService {
       final response = await request.close().timeout(const Duration(seconds: 30));
       final body = await response.transform(utf8.decoder).join();
       dynamic decoded;
-      try { decoded = body.isEmpty ? <String, dynamic>{} : jsonDecode(body); }
-      catch (_) { decoded = <String, dynamic>{'message': body}; }
+      try {
+        decoded = body.isEmpty ? <String, dynamic>{} : jsonDecode(body);
+      } catch (_) {
+        decoded = <String, dynamic>{'message': body};
+      }
       final result = decoded is Map
           ? Map<String, dynamic>.from(decoded)
           : <String, dynamic>{'data': decoded};
@@ -583,8 +587,11 @@ class AuthApiService {
       _send('GET', '/profile', authenticated: true);
 
   static Future<void> logout() async {
-    try { await _send('POST', '/logout', authenticated: true); }
-    finally { await clearToken(); }
+    try {
+      await _send('POST', '/logout', authenticated: true);
+    } finally {
+      await clearToken();
+    }
   }
 }
 
@@ -1905,7 +1912,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                 boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .16), blurRadius: 12, offset: const Offset(0, 4))],
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                // Swipeable gallery carousel
                 Stack(children: [
                   Container(
                     height: constraints.maxHeight < 720 ? 205 : 245,
@@ -1980,7 +1986,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                   Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} (${p.reviewCount} ${tr('রিভিউ', 'Reviews')})' : tr('রিভিউ নেই', 'No reviews'), style: const TextStyle(color: lightGold, fontSize: 10.5)),
                 ]),
                 SizedBox(height: gap),
-                // Quick Feature Highlights
                 Row(children: [
                   _featurePill(Icons.verified_outlined, tr('ক্যাটাগরি', 'Category'), p.category),
                   const SizedBox(width: 6),
@@ -2040,14 +2045,12 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                 const SizedBox(height: 4),
                 if (_isAliExpress) _affiliatePanel() else _shippingPanel(),
                 SizedBox(height: gap),
-                // Inline action buttons directly below shipping
                 Row(children: [
                   Expanded(child: SizedBox(height: 40, child: goldButton(tr('কার্টে যোগ করুন', 'ADD TO CART'), _canPurchaseNow ? () => _submitPurchase(buyNow: false) : null))),
                   const SizedBox(width: 8),
                   Expanded(child: SizedBox(height: 40, child: goldButton(tr('এখনই কিনুন', 'BUY NOW'), _canPurchaseNow ? () => _submitPurchase(buyNow: true) : null))),
                 ]),
                 SizedBox(height: gap + 2),
-                // Tabs: Description / Specifications / Reviews
                 Row(
                   children: List.generate(tabs.length, (i) {
                     final active = selectedTabIndex == i;
@@ -2100,7 +2103,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
           ],
         );
       }),
-      // Sticky Bottom Bar
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
