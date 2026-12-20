@@ -1860,7 +1860,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
     final colors = p.variationImages.keys.toList();
     final sizeOptions = p.sizes;
     final discount = p.oldPrice > p.price ? ((p.oldPrice - p.price) / p.oldPrice * 100).round() : 0;
-    final tabs = [tr('বিবরণ', 'Description'), tr('স্পেসিফিকেশন', 'Specifications'), '${tr('রিভিউ', 'Reviews')} (${p.reviewCount})'];
+    final tabs = [tr('বিবরণ', 'Description'), '${tr('রিভিউ', 'Reviews')} (${p.reviewCount})'];
 
     Widget compactChoice(String label, bool selected, VoidCallback onTap) => InkWell(
           onTap: onTap,
@@ -1901,7 +1901,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
       body: LayoutBuilder(builder: (context, constraints) {
         final gap = constraints.maxHeight < 720 ? 6.0 : 9.0;
         return ListView(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 100),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
           children: [
             Container(
               padding: const EdgeInsets.all(10),
@@ -1967,7 +1967,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                 SizedBox(height: gap),
                 Text(p.name, style: const TextStyle(color: cream, fontSize: 16, height: 1.2, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 3),
-                Text(productSourceLabel(p.source), style: const TextStyle(color: lightGold, fontSize: 9.5, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 5),
                 Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
                   Text('৳${p.price.toStringAsFixed(0)}', style: const TextStyle(color: lightGold, fontSize: 21, fontWeight: FontWeight.bold)),
@@ -1975,23 +1974,18 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                   if (discount > 0) Text('$discount% OFF', style: const TextStyle(color: Colors.greenAccent, fontSize: 10.5, fontWeight: FontWeight.bold)),
                 ]),
                 const SizedBox(height: 5),
+                const SizedBox(height: 5),
                 Row(children: [
-                  Expanded(child: Row(children: [
-                    Icon(p.stock > 0 ? Icons.check_circle : Icons.cancel, color: p.stock > 0 ? Colors.green : Colors.redAccent, size: 13),
-                    const SizedBox(width: 4),
-                    Text(p.stock > 0 ? tr('স্টকে আছে', 'In Stock') : tr('স্টক নেই', 'Out of Stock'), style: const TextStyle(color: lightGold, fontSize: 10.5)),
-                  ])),
-                  const Icon(Icons.star, color: gold, size: 14),
-                  const SizedBox(width: 3),
-                  Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} (${p.reviewCount} ${tr('রিভিউ', 'Reviews')})' : tr('রিভিউ নেই', 'No reviews'), style: const TextStyle(color: lightGold, fontSize: 10.5)),
+                  Icon(p.stock > 0 ? Icons.check_circle : Icons.cancel, color: p.stock > 0 ? Colors.green : Colors.redAccent, size: 14),
+                  const SizedBox(width: 5),
+                  Text('${tr('স্টক অ্যাভেইলেবিলিটি', 'Stock Availability')}: ', style: const TextStyle(color: cream, fontSize: 11, fontWeight: FontWeight.w600)),
+                  Text(p.stock > 0 ? tr('স্টকে আছে', 'In Stock') : tr('স্টক নেই', 'Out of Stock'), style: TextStyle(color: p.stock > 0 ? Colors.green : Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),
                 ]),
-                SizedBox(height: gap),
+                const SizedBox(height: 5),
                 Row(children: [
-                  _featurePill(Icons.verified_outlined, tr('ক্যাটাগরি', 'Category'), p.category),
-                  const SizedBox(width: 6),
-                  _featurePill(Icons.inventory_2_outlined, tr('স্টক', 'Stock'), p.stock > 0 ? '${p.stock} ${tr('টি', 'pcs')}' : tr('নেই', 'Out')),
-                  const SizedBox(width: 6),
-                  _featurePill(Icons.shield_outlined, tr('সোর্স', 'Source'), _isAliExpress ? 'Affiliate' : 'Direct'),
+                  const Icon(Icons.star, color: gold, size: 14),
+                  const SizedBox(width: 4),
+                  Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} (${p.reviewCount} ${tr('রিভিউ', 'Reviews')})' : tr('রিভিউ নেই', 'No reviews'), style: const TextStyle(color: lightGold, fontSize: 10.5)),
                 ]),
                 if (colors.isNotEmpty) ...[
                   SizedBox(height: gap),
@@ -2077,12 +2071,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         child: Text(tr('আরও দেখুন', 'View More'), style: const TextStyle(color: lightGold, fontSize: 11)),
                       ),
                     ),
-                ] else if (selectedTabIndex == 1) ...[
+                  const SizedBox(height: 10),
+                  Text(tr('প্রোডাক্ট ফিচারস', 'Product Features'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 5),
                   Text('${tr('ক্যাটাগরি', 'Category')}: ${p.category}${p.subcategory.isNotEmpty ? ' > ${p.subcategory}' : ''}', style: const TextStyle(color: cream, fontSize: 11)),
-                  const SizedBox(height: 3),
-                  Text('${tr('সোর্স', 'Source')}: ${productSourceLabel(p.source)}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                  const SizedBox(height: 3),
-                  Text('${tr('স্টক', 'Stock')}: ${p.stock}', style: const TextStyle(color: Colors.white70, fontSize: 11)),
                 ] else ...[
                   Text(p.rating > 0 ? '★ ${p.rating.toStringAsFixed(1)} (${p.reviewCount} ${tr('রিভিউ', 'Reviews')})' : tr('এখনও কোনো রিভিউ নেই', 'No reviews yet'), style: const TextStyle(color: lightGold, fontSize: 11.5)),
                 ],
@@ -2103,33 +2095,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
           ],
         );
       }),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: black,
-            border: Border(top: BorderSide(color: gold.withValues(alpha: .35))),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 10, offset: const Offset(0, -3))],
-          ),
-          child: Row(children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: _canPurchaseNow ? () => _submitPurchase(buyNow: false) : null,
-                style: OutlinedButton.styleFrom(foregroundColor: lightGold, side: const BorderSide(color: gold), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                child: Text(tr('কার্টে যোগ', 'Add to Cart'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ElevatedButton(
-                onPressed: _canPurchaseNow ? () => _submitPurchase(buyNow: true) : null,
-                style: ElevatedButton.styleFrom(backgroundColor: gold, foregroundColor: black, disabledBackgroundColor: Colors.grey, padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                child: Text(tr('এখনই কিনুন', 'Buy Now'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-              ),
-            ),
-          ]),
-        ),
-      ),
+
     );
   }
 }
