@@ -11,12 +11,19 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+
+  # Existing dependencies
   shared_preferences: ^2.5.3
   http: ^1.2.2
+
+  # Homepage video slider and external links
+  video_player: 2.9.2
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+
   flutter_lints: ^3.0.0
   flutter_launcher_icons: ^0.14.4
 
