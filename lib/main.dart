@@ -104,7 +104,9 @@ class Product {
       final categoryMap = Map<String, dynamic>.from(json['category'] as Map);
       rawCategory = _nameOf(categoryMap['name'] ?? categoryMap['title'] ?? categoryMap['category_name']);
     }
-    final category = _mapWebsiteCategoryToApp(rawCategory, (json['name'] ?? '').toString());
+    final category = rawCategory.isNotEmpty
+        ? rawCategory
+        : _mapWebsiteCategoryToApp('', (json['name'] ?? '').toString());
 
     final subValue = json['subCategory'] ?? json['subcategory'] ?? json['sub_category'];
     final subcategory = _nameOf(subValue);
@@ -262,14 +264,66 @@ class ShopCategoryNode {
   final int id;
   final String name, image;
   final List<ShopCategoryNode> children;
-  const ShopCategoryNode({required this.id, required this.name, this.image='', this.children=const []});
-  factory ShopCategoryNode.fromJson(Map<String, dynamic> j) {
-    final rawChildren = j['children'] ?? j['subcategories'] ?? j['sub_categories'] ?? j['childrens'] ?? const [];
-    final children = rawChildren is List ? rawChildren.whereType<Map>().map((e) => ShopCategoryNode.fromJson(Map<String,dynamic>.from(e))).toList() : <ShopCategoryNode>[];
+
+  const ShopCategoryNode({
+    required this.id,
+    required this.name,
+    this.image = '',
+    this.children = const [],
+  });
+
+  static dynamic _firstValue(Map<String, dynamic> map, List<String> keys) {
+    for (final key in keys) {
+      final value = map[key];
+      if (value != null && value.toString().trim().isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  static List<dynamic> _childrenOf(Map<String, dynamic> map) {
+    const childKeys = [
+      'children', 'childrens', 'child_categories', 'childCategories',
+      'subcategories', 'sub_categories', 'subCategories', 'sub_categories_list',
+      'categories', 'category_children', 'categoryChildren',
+      'third_level_categories', 'thirdLevelCategories', 'third_categories',
+      'thirdCategories', 'items',
+    ];
+    for (final key in childKeys) {
+      final value = map[key];
+      if (value is List) return value;
+      if (value is Map) {
+        final nested = Map<String, dynamic>.from(value);
+        for (final nestedKey in childKeys) {
+          if (nested[nestedKey] is List) return nested[nestedKey] as List;
+        }
+        if (nested.values.every((v) => v is Map)) return nested.values.toList();
+      }
+    }
+    return const [];
+  }
+
+  factory ShopCategoryNode.fromJson(Map<String, dynamic> json) {
+    final j = Map<String, dynamic>.from(json);
+    final rawChildren = _childrenOf(j);
+    final children = rawChildren
+        .whereType<Map>()
+        .map((item) => ShopCategoryNode.fromJson(Map<String, dynamic>.from(item)))
+        .where((item) => item.name.isNotEmpty)
+        .toList();
+
+    final rawName = _firstValue(j, [
+      'name', 'title', 'category_name', 'categoryName', 'label',
+      'subcategory_name', 'sub_category_name', 'third_level_category_name',
+    ]);
+    final rawImage = _firstValue(j, [
+      'picture_url', 'image_url', 'image', 'picture', 'thumbnail',
+      'icon', 'category_image',
+    ]);
+
     return ShopCategoryNode(
-      id: int.tryParse('${j['id'] ?? 0}') ?? 0,
-      name: (j['name'] ?? j['title'] ?? j['category_name'] ?? '').toString(),
-      image: (j['picture_url'] ?? j['image_url'] ?? j['image'] ?? j['picture'] ?? '').toString(),
+      id: int.tryParse('${_firstValue(j, ['id', 'category_id', 'categoryId']) ?? 0}') ?? 0,
+      name: rawName?.toString().trim() ?? '',
+      image: rawImage?.toString().trim() ?? '',
       children: children,
     );
   }
@@ -302,8 +356,24 @@ class HomepageApiService {
   static List<dynamic> _findList(dynamic value, List<String> keys) {
     if (value is List) return value;
     if (value is! Map) return const [];
-    for (final key in keys) { if (value[key] is List) return value[key] as List; }
-    for (final key in ['data','results','result']) { if (value[key] != null) { final found = _findList(value[key], keys); if (found.isNotEmpty) return found; } }
+
+    // Check the requested collection names at the current response level first.
+    for (final key in keys) {
+      if (value[key] is List) return value[key] as List;
+    }
+
+    // API responses may wrap the same collection in several envelope names.
+    for (final key in [
+      'data', 'results', 'result', 'response', 'payload',
+      'category_nodes', 'categoryNodes', 'main_categories',
+      'mainCategories', 'website_categories', 'websiteCategories',
+    ]) {
+      final nested = value[key];
+      if (nested != null) {
+        final found = _findList(nested, keys);
+        if (found.isNotEmpty) return found;
+      }
+    }
     return const [];
   }
   static Map<String,dynamic> _findMap(dynamic value, List<String> keys) {
@@ -329,7 +399,11 @@ class HomepageApiService {
     }
     offers.sort((a,b) => a.sortOrder.compareTo(b.sortOrder));
     final settings = _findMap(results[1], ['settings','app_settings']);
-    final catRaw = _findList(results[2], ['categories','data','items']);
+    final catRaw = _findList(results[2], [
+      'categories', 'category_nodes', 'categoryNodes',
+      'website_categories', 'websiteCategories',
+      'main_categories', 'mainCategories', 'items', 'data',
+    ]);
     final cats = catRaw.whereType<Map>().map((e) => ShopCategoryNode.fromJson(Map<String,dynamic>.from(e))).where((e) => e.name.isNotEmpty).toList();
     final dealMap = _findMap(results[3], ['flash_deal','deal']);
     final dealRoot = _map(results[3]);
