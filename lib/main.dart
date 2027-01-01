@@ -104,9 +104,7 @@ class Product {
       final categoryMap = Map<String, dynamic>.from(json['category'] as Map);
       rawCategory = _nameOf(categoryMap['name'] ?? categoryMap['title'] ?? categoryMap['category_name']);
     }
-    final category = rawCategory.isNotEmpty
-        ? rawCategory
-        : _mapWebsiteCategoryToApp('', (json['name'] ?? '').toString());
+    final category = _mapWebsiteCategoryToApp(rawCategory, (json['name'] ?? '').toString());
 
     final subValue = json['subCategory'] ?? json['subcategory'] ?? json['sub_category'];
     final subcategory = _nameOf(subValue);
@@ -262,69 +260,24 @@ class HomeSlider {
 
 class ShopCategoryNode {
   final int id;
+  final int? parentId;
+  final int sortOrder;
   final String name, image;
   final List<ShopCategoryNode> children;
+  const ShopCategoryNode({required this.id, this.parentId, this.sortOrder=0, required this.name, this.image='', this.children=const []});
 
-  const ShopCategoryNode({
-    required this.id,
-    required this.name,
-    this.image = '',
-    this.children = const [],
-  });
-
-  static dynamic _firstValue(Map<String, dynamic> map, List<String> keys) {
-    for (final key in keys) {
-      final value = map[key];
-      if (value != null && value.toString().trim().isNotEmpty) return value;
-    }
-    return null;
-  }
-
-  static List<dynamic> _childrenOf(Map<String, dynamic> map) {
-    const childKeys = [
-      'children', 'childrens', 'child_categories', 'childCategories',
-      'subcategories', 'sub_categories', 'subCategories', 'sub_categories_list',
-      'categories', 'category_children', 'categoryChildren',
-      'third_level_categories', 'thirdLevelCategories', 'third_categories',
-      'thirdCategories', 'items',
-    ];
-    for (final key in childKeys) {
-      final value = map[key];
-      if (value is List) return value;
-      if (value is Map) {
-        final nested = Map<String, dynamic>.from(value);
-        for (final nestedKey in childKeys) {
-          if (nested[nestedKey] is List) return nested[nestedKey] as List;
-        }
-        if (nested.values.every((v) => v is Map)) return nested.values.toList();
-      }
-    }
-    return const [];
-  }
-
-  factory ShopCategoryNode.fromJson(Map<String, dynamic> json) {
-    final j = Map<String, dynamic>.from(json);
-    final rawChildren = _childrenOf(j);
-    final children = rawChildren
-        .whereType<Map>()
-        .map((item) => ShopCategoryNode.fromJson(Map<String, dynamic>.from(item)))
-        .where((item) => item.name.isNotEmpty)
-        .toList();
-
-    final rawName = _firstValue(j, [
-      'name', 'title', 'category_name', 'categoryName', 'label',
-      'subcategory_name', 'sub_category_name', 'third_level_category_name',
-    ]);
-    final rawImage = _firstValue(j, [
-      'picture_url', 'image_url', 'image', 'picture', 'thumbnail',
-      'icon', 'category_image',
-    ]);
-
+  factory ShopCategoryNode.fromJson(Map<String, dynamic> j, [List<ShopCategoryNode> children = const []]) {
+    final rawChildren = j['children'] ?? j['subcategories'] ?? j['sub_categories'] ?? j['childrens'] ?? const [];
+    final nested = rawChildren is List
+        ? rawChildren.whereType<Map>().map((e) => ShopCategoryNode.fromJson(Map<String,dynamic>.from(e))).toList()
+        : <ShopCategoryNode>[];
     return ShopCategoryNode(
-      id: int.tryParse('${_firstValue(j, ['id', 'category_id', 'categoryId']) ?? 0}') ?? 0,
-      name: rawName?.toString().trim() ?? '',
-      image: rawImage?.toString().trim() ?? '',
-      children: children,
+      id: int.tryParse('${j['id'] ?? 0}') ?? 0,
+      parentId: int.tryParse('${j['parent_id'] ?? ''}'),
+      sortOrder: int.tryParse('${j['sort_order'] ?? 0}') ?? 0,
+      name: (j['name'] ?? j['title'] ?? j['category_name'] ?? '').toString(),
+      image: (j['picture_url'] ?? j['image_url'] ?? j['image'] ?? j['picture'] ?? '').toString(),
+      children: children.isNotEmpty ? children : nested,
     );
   }
 }
@@ -356,24 +309,8 @@ class HomepageApiService {
   static List<dynamic> _findList(dynamic value, List<String> keys) {
     if (value is List) return value;
     if (value is! Map) return const [];
-
-    // Check the requested collection names at the current response level first.
-    for (final key in keys) {
-      if (value[key] is List) return value[key] as List;
-    }
-
-    // API responses may wrap the same collection in several envelope names.
-    for (final key in [
-      'data', 'results', 'result', 'response', 'payload',
-      'category_nodes', 'categoryNodes', 'main_categories',
-      'mainCategories', 'website_categories', 'websiteCategories',
-    ]) {
-      final nested = value[key];
-      if (nested != null) {
-        final found = _findList(nested, keys);
-        if (found.isNotEmpty) return found;
-      }
-    }
+    for (final key in keys) { if (value[key] is List) return value[key] as List; }
+    for (final key in ['data','results','result']) { if (value[key] != null) { final found = _findList(value[key], keys); if (found.isNotEmpty) return found; } }
     return const [];
   }
   static Map<String,dynamic> _findMap(dynamic value, List<String> keys) {
@@ -382,6 +319,81 @@ class HomepageApiService {
     for (final key in ['data','results','result']) { if (value[key] is Map) { final found = _findMap(value[key], keys); if (found.isNotEmpty) return found; } }
     return _map(value);
   }
+  static Future<List<ShopCategoryNode>> _fetchCompleteCategoryTree(dynamic firstResponse) async {
+    final records = <int, Map<String,dynamic>>{};
+    void absorb(dynamic response) {
+      final list = _findList(response, ['categories','data','items']);
+      for (final item in list) {
+        if (item is! Map) continue;
+        final row = Map<String,dynamic>.from(item);
+        final id = int.tryParse('${row['id'] ?? ''}') ?? 0;
+        if (id > 0) {
+          final old = records[id];
+          if (old == null || (old['children'] is! List && row['children'] is List)) records[id] = row;
+          else if (row['children'] is List && (old['children'] is! List || (old['children'] as List).isEmpty)) old['children'] = row['children'];
+        }
+        final nested = row['children'];
+        if (nested is List) {
+          for (final child in nested) {
+            if (child is! Map) continue;
+            final c = Map<String,dynamic>.from(child);
+            final cid = int.tryParse('${c['id'] ?? ''}') ?? 0;
+            if (cid > 0) records.putIfAbsent(cid, () => c);
+            final leaves = c['children'];
+            if (leaves is List) for (final leaf in leaves) {
+              if (leaf is Map) {
+                final l = Map<String,dynamic>.from(leaf);
+                final lid = int.tryParse('${l['id'] ?? ''}') ?? 0;
+                if (lid > 0) records.putIfAbsent(lid, () => l);
+              }
+            }
+          }
+        }
+      }
+    }
+    absorb(firstResponse);
+    final root = _map(firstResponse);
+    final resultMap = _map(root['results'] ?? root['data']);
+    final lastPage = int.tryParse('${resultMap['last_page'] ?? root['last_page'] ?? 1}') ?? 1;
+    // The endpoint paginates at 30 records by default. Fetch every remaining page.
+    for (var page = 2; page <= lastPage && page <= 100; page++) {
+      try { absorb(await _get('categories?page=$page')); } catch (_) { /* keep already received categories */ }
+    }
+    // Build the hierarchy from parent_id, not from the optional/incomplete children arrays.
+    final childrenByParent = <int, List<int>>{};
+    for (final entry in records.entries) {
+      final parent = int.tryParse('${entry.value['parent_id'] ?? ''}');
+      if (parent != null && records.containsKey(parent)) childrenByParent.putIfAbsent(parent, () => <int>[]).add(entry.key);
+    }
+    List<ShopCategoryNode> build(int parentId, [Set<int>? path]) {
+      final seen = path ?? <int>{};
+      final ids = childrenByParent[parentId] ?? <int>[];
+      final nodes = <ShopCategoryNode>[];
+      for (final id in ids) {
+        if (seen.contains(id)) continue;
+        final row = records[id]!;
+        final nextPath = <int>{...seen, id};
+        final children = build(id, nextPath);
+        final node = ShopCategoryNode.fromJson(row, children);
+        if (node.name.trim().isNotEmpty && (row['is_active'] == null || row['is_active'] == true || '${row['is_active']}'.toLowerCase() == '1' || '${row['is_active']}'.toLowerCase() == 'true')) nodes.add(node);
+      }
+      nodes.sort((a,b) { final order = a.sortOrder.compareTo(b.sortOrder); return order != 0 ? order : a.name.toLowerCase().compareTo(b.name.toLowerCase()); });
+      return nodes;
+    }
+    final roots = <ShopCategoryNode>[];
+    for (final entry in records.entries) {
+      final parent = int.tryParse('${entry.value['parent_id'] ?? ''}');
+      if (parent == null || parent == 0 || !records.containsKey(parent)) {
+        final row = entry.value;
+        if (row['is_active'] == null || row['is_active'] == true || '${row['is_active']}'.toLowerCase() == '1' || '${row['is_active']}'.toLowerCase() == 'true') {
+          roots.add(ShopCategoryNode.fromJson(row, build(entry.key, {entry.key})));
+        }
+      }
+    }
+    roots.sort((a,b) { final order = a.sortOrder.compareTo(b.sortOrder); return order != 0 ? order : a.name.toLowerCase().compareTo(b.name.toLowerCase()); });
+    return roots;
+  }
+
   static Future<HomepageData> fetch() async {
     final results = await Future.wait([
       _get('sliders').catchError((_) => null),
@@ -399,12 +411,7 @@ class HomepageApiService {
     }
     offers.sort((a,b) => a.sortOrder.compareTo(b.sortOrder));
     final settings = _findMap(results[1], ['settings','app_settings']);
-    final catRaw = _findList(results[2], [
-      'categories', 'category_nodes', 'categoryNodes',
-      'website_categories', 'websiteCategories',
-      'main_categories', 'mainCategories', 'items', 'data',
-    ]);
-    final cats = catRaw.whereType<Map>().map((e) => ShopCategoryNode.fromJson(Map<String,dynamic>.from(e))).where((e) => e.name.isNotEmpty).toList();
+    final cats = await _fetchCompleteCategoryTree(results[2]);
     final dealMap = _findMap(results[3], ['flash_deal','deal']);
     final dealRoot = _map(results[3]);
     final activeValue = dealMap['active'] ?? dealMap['is_active'] ?? dealRoot['active'] ?? dealRoot['is_active'] ?? false;
@@ -1468,20 +1475,44 @@ class _StorePageState extends State<StorePage> {
     ])));
   }
 
-  Widget categoriesPage() => Container(color:black, child: ListView(padding:const EdgeInsets.all(14),children:[
-    SectionTitle(tr('সকল ক্যাটাগরি','All Categories')),
-    Text(tr('ওয়েবসাইটের Admin থেকে পরিচালিত ক্যাটাগরি','Categories managed from the website Admin'),style:const TextStyle(color:lightGold,fontSize:12)),
-    const SizedBox(height:10),
-    if(_websiteCategories.isEmpty) Padding(padding:const EdgeInsets.all(20),child:Column(children:[const Icon(Icons.category_outlined,color:gold,size:36),Text(tr('ক্যাটাগরি পাওয়া যায়নি','No categories available'),style:const TextStyle(color:cream)),TextButton(onPressed:_loadHomepageData,child:Text(tr('আবার চেষ্টা করুন','Retry')))])),
-    ..._websiteCategories.map((node)=>Card(color:panel,child:ExpansionTile(leading:const Icon(Icons.folder_outlined,color:gold),iconColor:gold,collapsedIconColor:gold,title:Text(node.name,style:const TextStyle(color:cream,fontWeight:FontWeight.bold)),children:[
-      ListTile(title:Text(tr('সব ${node.name}','All ${node.name}'),style:const TextStyle(color:lightGold)),onTap:(){setState(()=>category=node.name);goTab(0);}),
-      ...node.children.map((sub)=>ExpansionTile(tilePadding:const EdgeInsets.only(left:20,right:12),title:Text(sub.name,style:const TextStyle(color:cream)),iconColor:gold,collapsedIconColor:gold,children:[
-        ListTile(title:Text(tr('সব ${sub.name}','All ${sub.name}'),style:const TextStyle(color:lightGold)),onTap:(){setState(()=>category=sub.name);goTab(0);}),
-        ...sub.children.map((leaf)=>ListTile(contentPadding:const EdgeInsets.only(left:48,right:16),title:Text(leaf.name,style:const TextStyle(color:cream,fontSize:13)),onTap:(){setState(()=>category=leaf.name);goTab(0);})),
-      ])),
-    ]))),
-    const SizedBox(height:20),const ShopFooter(),
-  ]));
+  Widget categoriesPage() => Container(
+    color: black,
+    child: ListView(padding: const EdgeInsets.fromLTRB(14, 16, 14, 24), children: [
+      SectionTitle(tr('এক্সপ্লোর ক্যাটাগরি', 'Explore Categories')),
+      Text(tr('আপনার পছন্দের বিভাগটি বেছে নিন', 'Discover products by category'), style: const TextStyle(color: lightGold, fontSize: 12)),
+      const SizedBox(height: 16),
+      if (_websiteCategories.isEmpty)
+        Padding(padding: const EdgeInsets.all(24), child: Column(children: [
+          const Icon(Icons.category_outlined, color: gold, size: 40),
+          const SizedBox(height: 8),
+          Text(tr('ক্যাটাগরি পাওয়া যায়নি', 'No categories available'), style: const TextStyle(color: cream)),
+          TextButton(onPressed: _loadHomepageData, child: Text(tr('আবার চেষ্টা করুন', 'Retry'))),
+        ]))
+      else
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: _websiteCategories.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .94, crossAxisSpacing: 12, mainAxisSpacing: 12),
+          itemBuilder: (context, index) {
+            final node = _websiteCategories[index];
+            return _LuxuryCategoryCard(node: node, onTap: () => _openCategoryBrowser(node));
+          },
+        ),
+      const SizedBox(height: 20), const ShopFooter(),
+    ]),
+  );
+
+  void _openCategoryBrowser(ShopCategoryNode node) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryBrowserPage(
+      root: node,
+      onSelect: (selected) {
+        setState(() { category = selected.name; subcategory = ''; subsubcategory = ''; });
+        Navigator.popUntil(context, (route) => route.isFirst);
+        goTab(0);
+      },
+    )));
+  }
 
   Widget offersPage() {
     final deals = _products.where((p)=>p.oldPrice>p.price).toList();
@@ -1512,6 +1543,76 @@ class _StorePageState extends State<StorePage> {
   }
 
   Widget ordersPage() => OrdersPage(orders: widget.orders, showAppBar: false);
+}
+
+class _LuxuryCategoryCard extends StatelessWidget {
+  final ShopCategoryNode node;
+  final VoidCallback onTap;
+  const _LuxuryCategoryCard({required this.node, required this.onTap});
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(19),
+    child: Ink(
+      decoration: BoxDecoration(
+        color: const Color(0xFF171717),
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: gold.withValues(alpha: .55)),
+        boxShadow: [BoxShadow(color: gold.withValues(alpha: .07), blurRadius: 14, spreadRadius: 1)],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(18)), child: node.image.startsWith('http')
+          ? Image.network(node.image, fit: BoxFit.cover, errorBuilder: (_,__,___) => _categoryArtwork(node.name))
+          : _categoryArtwork(node.name))),
+        Padding(padding: const EdgeInsets.fromLTRB(10, 10, 8, 10), child: Row(children: [
+          Expanded(child: Text(node.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontSize: 12, fontWeight: FontWeight.w700))),
+          const Icon(Icons.arrow_forward_ios_rounded, color: gold, size: 12),
+        ])),
+      ]),
+    ),
+  );
+}
+
+Widget _categoryArtwork(String name) {
+  final value = name.toLowerCase();
+  IconData icon = Icons.category_rounded;
+  if (value.contains('fashion') || value.contains('cloth') || value.contains('wear')) icon = Icons.checkroom_rounded;
+  else if (value.contains('elect') || value.contains('computer') || value.contains('phone')) icon = Icons.devices_rounded;
+  else if (value.contains('home') || value.contains('kitchen')) icon = Icons.chair_rounded;
+  else if (value.contains('beauty') || value.contains('health')) icon = Icons.spa_rounded;
+  else if (value.contains('auto') || value.contains('motor')) icon = Icons.directions_car_filled_rounded;
+  else if (value.contains('baby') || value.contains('mother')) icon = Icons.child_friendly_rounded;
+  else if (value.contains('sport') || value.contains('outdoor')) icon = Icons.sports_soccer_rounded;
+  return Container(color: const Color(0xFF211C10), alignment: Alignment.center, child: Icon(icon, color: lightGold, size: 48));
+}
+
+class CategoryBrowserPage extends StatelessWidget {
+  final ShopCategoryNode root;
+  final ValueChanged<ShopCategoryNode> onSelect;
+  const CategoryBrowserPage({super.key, required this.root, required this.onSelect});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: black,
+    appBar: AppBar(title: Text(root.name, style: const TextStyle(color: lightGold, fontWeight: FontWeight.w700)), iconTheme: const IconThemeData(color: gold)),
+    body: ListView(padding: const EdgeInsets.all(14), children: [
+      Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(colors: [Color(0xFF302712), panel]), border: Border.all(color: gold.withValues(alpha: .45))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(root.name, style: const TextStyle(color: lightGold, fontSize: 20, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 5),
+        Text('${root.children.length} ${tr('টি বিভাগ', 'subcategories')}', style: const TextStyle(color: cream, fontSize: 12)),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: () => onSelect(root), icon: const Icon(Icons.grid_view_rounded), label: Text(tr('এই ক্যাটাগরির সব পণ্য', 'View all in this category')), style: OutlinedButton.styleFrom(foregroundColor: lightGold, side: const BorderSide(color: gold))),
+      ])),
+      const SizedBox(height: 16),
+      if (root.children.isEmpty) Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(tr('এই ক্যাটাগরিতে সাবক্যাটাগরি নেই', 'No subcategories in this section'), style: const TextStyle(color: cream))))
+      else GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: root.children.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .94, crossAxisSpacing: 12, mainAxisSpacing: 12), itemBuilder: (_, i) {
+        final sub = root.children[i];
+        return _LuxuryCategoryCard(node: sub, onTap: () {
+          if (sub.children.isEmpty) { onSelect(sub); return; }
+          Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryBrowserPage(root: sub, onSelect: onSelect)));
+        });
+      }),
+    ]),
+  );
 }
 
 class WishlistPage extends StatelessWidget {
