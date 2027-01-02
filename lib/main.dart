@@ -697,25 +697,25 @@ class AuthApiService {
   static const String baseUrl = 'https://yourchoices.shop/api/v1';
   static const String _tokenKey = 'yc_api_token';
 
-  static Future<void> saveToken(String token) async {
+  static Future saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, token);
   }
 
-  static Future<String?> readToken() async {
+  static Future readToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_tokenKey);
   }
 
-  static Future<void> clearToken() async {
+  static Future clearToken() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
   }
 
-  static Future> _send(
+  static Future _send(
     String method,
     String path, {
-    Map<String, dynamic>? data,
+    Map? data,
     bool authenticated = false,
   }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
@@ -727,7 +727,7 @@ class AuthApiService {
       request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
       if (authenticated) {
         final token = await readToken();
-        if (token == null || token.isEmpty) {
+        if (token == null || token.toString().isEmpty) {
           throw Exception('Please sign in again. Authentication token is missing.');
         }
         request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
@@ -735,15 +735,8 @@ class AuthApiService {
       if (data != null) request.write(jsonEncode(data));
       final response = await request.close().timeout(const Duration(seconds: 30));
       final body = await response.transform(utf8.decoder).join();
-      dynamic decoded;
-      try {
-        decoded = body.isEmpty ? <String, dynamic>{} : jsonDecode(body);
-      } catch (_) {
-        decoded = <String, dynamic>{'message': body};
-      }
-      final result = decoded is Map
-          ? Map<String, dynamic>.from(decoded)
-          : <String, dynamic>{'data': decoded};
+      final decoded = body.isEmpty ? {} : jsonDecode(body);
+      final result = decoded is Map ? decoded : {'data': decoded};
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final errors = result['errors'];
         String message = (result['message'] ?? 'Request failed (${response.statusCode})').toString();
@@ -759,13 +752,13 @@ class AuthApiService {
     }
   }
 
-  static Map<String, dynamic> _userFrom(Map<String, dynamic> result) {
+  static Map _userFrom(Map result) {
     final raw = result['user'] ?? result['data'] ?? result;
-    if (raw is Map) return Map<String, dynamic>.from(raw);
-    return <String, dynamic>{};
+    if (raw is Map) return raw;
+    return {};
   }
 
-  static Future> login(String identifier, String password) async {
+  static Future login(String identifier, String password) async {
     final value = identifier.trim();
     if (value.isEmpty) throw Exception('ইমেইল অথবা আন্তর্জাতিক ফরম্যাটে মোবাইল নম্বর লিখুন।');
     final result = await _send('POST', '/login', data: {
@@ -778,7 +771,7 @@ class AuthApiService {
     return _userFrom(result);
   }
 
-  static Future> register({
+  static Future register({
     required String name,
     required String email,
     required String phone,
@@ -801,10 +794,9 @@ class AuthApiService {
     return _userFrom(result);
   }
 
-  static Future> profile() async =>
-      _send('GET', '/profile', authenticated: true);
+  static Future profile() async => _send('GET', '/profile', authenticated: true);
 
-  static Future<void> logout() async {
+  static Future logout() async {
     try {
       await _send('POST', '/logout', authenticated: true);
     } finally {
@@ -896,7 +888,7 @@ class ShopOrder {
   final String trackingNumber, courierName, estimatedDelivery;
   final double total;
   final List<String> items;
-  int trackingStep; // 0: Pending, 1: Confirmed, 2: Packed, 3: Out for Delivery, 4: Delivered
+  int trackingStep;
   final List<TrackingEvent> trackingHistory;
 
   ShopOrder({
@@ -919,7 +911,7 @@ class ShopOrder {
 }
 
 class DeliveryBikeTracker extends StatefulWidget {
-  final int step; // 0..4
+  final int step;
   final String courierName;
   final String eta;
   final bool autoAnimate;
@@ -1388,12 +1380,11 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
 
   Future<void> _restoreSession() async {
     final token = await AuthApiService.readToken();
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.toString().isEmpty) return;
     try {
       final response = await AuthApiService.profile();
-      final raw = response['user'] ?? response['data'] ?? response;
-      final user = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
-      if (!mounted) return;
+      final user = response is Map ? (response['user'] ?? response['data'] ?? response) : {};
+      if (!mounted || user is! Map) return;
       setState(() {
         loggedIn = true;
         customerName = (user['name'] ?? '').toString();
