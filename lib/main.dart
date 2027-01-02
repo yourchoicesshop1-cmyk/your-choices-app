@@ -237,20 +237,32 @@ class Product {
   }
 }
 
-
 class HomeSlider {
   final String title, description, image, link, buttonText, mediaType, type;
   final int sortOrder;
   final bool active;
-  const HomeSlider({this.title='', this.description='', required this.image, this.link='', this.buttonText='', this.mediaType='image', this.type='', this.sortOrder=0, this.active=true});
+  const HomeSlider({
+    this.title = '',
+    this.description = '',
+    required this.image,
+    this.link = '',
+    this.buttonText = '',
+    this.mediaType = 'image',
+    this.type = '',
+    this.sortOrder = 0,
+    this.active = true,
+  });
   factory HomeSlider.fromJson(Map<String, dynamic> j) {
     final image = (j['image_url'] ?? j['imageUrl'] ?? j['image'] ?? j['video_url'] ?? j['url'] ?? j['picture_url'] ?? '').toString();
     final ext = image.split('?').first.toLowerCase();
-    final media = (j['media_type'] ?? j['file_type'] ?? (['.mp4','.webm','.mov'].any((e) => ext.endsWith(e)) ? 'video' : 'image')).toString().toLowerCase();
+    final media = (j['media_type'] ?? j['file_type'] ?? (['.mp4', '.webm', '.mov'].any((e) => ext.endsWith(e)) ? 'video' : 'image')).toString().toLowerCase();
     return HomeSlider(
-      title: (j['title'] ?? '').toString(), description: (j['description'] ?? '').toString(),
-      image: image, link: (j['link'] ?? j['url_link'] ?? '').toString(),
-      buttonText: (j['button_text'] ?? '').toString(), mediaType: media.contains('video') ? 'video' : 'image',
+      title: (j['title'] ?? '').toString(),
+      description: (j['description'] ?? '').toString(),
+      image: image,
+      link: (j['link'] ?? j['url_link'] ?? '').toString(),
+      buttonText: (j['button_text'] ?? '').toString(),
+      mediaType: media.contains('video') ? 'video' : 'image',
       type: (j['type'] ?? j['slider_type'] ?? '').toString().toLowerCase(),
       sortOrder: int.tryParse('${j['sort_order'] ?? 0}') ?? 0,
       active: j['is_active'] == null || j['is_active'] == true || '${j['is_active']}'.toLowerCase() == '1' || '${j['is_active']}'.toLowerCase() == 'true',
@@ -264,12 +276,12 @@ class ShopCategoryNode {
   final int sortOrder;
   final String name, image;
   final List<ShopCategoryNode> children;
-  const ShopCategoryNode({required this.id, this.parentId, this.sortOrder=0, required this.name, this.image='', this.children=const []});
+  const ShopCategoryNode({required this.id, this.parentId, this.sortOrder = 0, required this.name, this.image = '', this.children = const []});
 
   factory ShopCategoryNode.fromJson(Map<String, dynamic> j, [List<ShopCategoryNode> children = const []]) {
     final rawChildren = j['children'] ?? j['subcategories'] ?? j['sub_categories'] ?? j['childrens'] ?? const [];
     final nested = rawChildren is List
-        ? rawChildren.whereType<Map>().map((e) => ShopCategoryNode.fromJson(Map<String,dynamic>.from(e))).toList()
+        ? rawChildren.whereType().map((e) => ShopCategoryNode.fromJson(Map<String, dynamic>.from(e))).toList()
         : <ShopCategoryNode>[];
     return ShopCategoryNode(
       id: int.tryParse('${j['id'] ?? 0}') ?? 0,
@@ -289,7 +301,15 @@ class HomepageData {
   final Map<String, dynamic> settings;
   final bool flashActive;
   final int flashRemaining;
-  const HomepageData({this.mainSliders=const [], this.offerSliders=const [], this.categories=const [], this.flashProducts=const [], this.settings=const {}, this.flashActive=false, this.flashRemaining=0});
+  const HomepageData({
+    this.mainSliders = const [],
+    this.offerSliders = const [],
+    this.categories = const [],
+    this.flashProducts = const [],
+    this.settings = const {},
+    this.flashActive = false,
+    this.flashRemaining = 0,
+  });
 }
 
 class HomepageApiService {
@@ -303,68 +323,97 @@ class HomepageApiService {
       final body = await res.transform(utf8.decoder).join();
       if (res.statusCode < 200 || res.statusCode >= 300) throw Exception('$path: HTTP ${res.statusCode}');
       return jsonDecode(body);
-    } finally { client.close(force: true); }
+    } finally {
+      client.close(force: true);
+    }
   }
-  static Map<String,dynamic> _map(dynamic v) => v is Map ? Map<String,dynamic>.from(v) : <String,dynamic>{};
+
+  static Map<String, dynamic> _map(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
   static List<dynamic> _findList(dynamic value, List<String> keys) {
     if (value is List) return value;
     if (value is! Map) return const [];
-    for (final key in keys) { if (value[key] is List) return value[key] as List; }
-    for (final key in ['data','results','result']) { if (value[key] != null) { final found = _findList(value[key], keys); if (found.isNotEmpty) return found; } }
+    for (final key in keys) {
+      if (value[key] is List) return value[key] as List;
+    }
+    for (final key in ['data', 'results', 'result']) {
+      if (value[key] != null) {
+        final found = _findList(value[key], keys);
+        if (found.isNotEmpty) return found;
+      }
+    }
     return const [];
   }
-  static Map<String,dynamic> _findMap(dynamic value, List<String> keys) {
-    if (value is! Map) return <String,dynamic>{};
-    for (final key in keys) { if (value[key] is Map) return _map(value[key]); }
-    for (final key in ['data','results','result']) { if (value[key] is Map) { final found = _findMap(value[key], keys); if (found.isNotEmpty) return found; } }
+
+  static Map<String, dynamic> _findMap(dynamic value, List<String> keys) {
+    if (value is! Map) return <String, dynamic>{};
+    for (final key in keys) {
+      if (value[key] is Map) return _map(value[key]);
+    }
+    for (final key in ['data', 'results', 'result']) {
+      if (value[key] is Map) {
+        final found = _findMap(value[key], keys);
+        if (found.isNotEmpty) return found;
+      }
+    }
     return _map(value);
   }
+
   static Future<List<ShopCategoryNode>> _fetchCompleteCategoryTree(dynamic firstResponse) async {
-    final records = <int, Map<String,dynamic>>{};
+    final records = <int, Map<String, dynamic>>{};
     void absorb(dynamic response) {
-      final list = _findList(response, ['categories','data','items']);
+      final list = _findList(response, ['categories', 'data', 'items']);
       for (final item in list) {
         if (item is! Map) continue;
-        final row = Map<String,dynamic>.from(item);
+        final row = Map<String, dynamic>.from(item);
         final id = int.tryParse('${row['id'] ?? ''}') ?? 0;
         if (id > 0) {
           final old = records[id];
-          if (old == null || (old['children'] is! List && row['children'] is List)) records[id] = row;
-          else if (row['children'] is List && (old['children'] is! List || (old['children'] as List).isEmpty)) old['children'] = row['children'];
+          if (old == null || (old['children'] is! List && row['children'] is List)) {
+            records[id] = row;
+          } else if (row['children'] is List && (old['children'] is! List || (old['children'] as List).isEmpty)) {
+            old['children'] = row['children'];
+          }
         }
         final nested = row['children'];
         if (nested is List) {
           for (final child in nested) {
             if (child is! Map) continue;
-            final c = Map<String,dynamic>.from(child);
+            final c = Map<String, dynamic>.from(child);
             final cid = int.tryParse('${c['id'] ?? ''}') ?? 0;
             if (cid > 0) records.putIfAbsent(cid, () => c);
             final leaves = c['children'];
-            if (leaves is List) for (final leaf in leaves) {
-              if (leaf is Map) {
-                final l = Map<String,dynamic>.from(leaf);
-                final lid = int.tryParse('${l['id'] ?? ''}') ?? 0;
-                if (lid > 0) records.putIfAbsent(lid, () => l);
+            if (leaves is List) {
+              for (final leaf in leaves) {
+                if (leaf is Map) {
+                  final l = Map<String, dynamic>.from(leaf);
+                  final lid = int.tryParse('${l['id'] ?? ''}') ?? 0;
+                  if (lid > 0) records.putIfAbsent(lid, () => l);
+                }
               }
             }
           }
         }
       }
     }
+
     absorb(firstResponse);
     final root = _map(firstResponse);
     final resultMap = _map(root['results'] ?? root['data']);
     final lastPage = int.tryParse('${resultMap['last_page'] ?? root['last_page'] ?? 1}') ?? 1;
-    // The endpoint paginates at 30 records by default. Fetch every remaining page.
     for (var page = 2; page <= lastPage && page <= 100; page++) {
-      try { absorb(await _get('categories?page=$page')); } catch (_) { /* keep already received categories */ }
+      try {
+        absorb(await _get('categories?page=$page'));
+      } catch (_) {}
     }
-    // Build the hierarchy from parent_id, not from the optional/incomplete children arrays.
+
     final childrenByParent = <int, List<int>>{};
     for (final entry in records.entries) {
       final parent = int.tryParse('${entry.value['parent_id'] ?? ''}');
-      if (parent != null && records.containsKey(parent)) childrenByParent.putIfAbsent(parent, () => <int>[]).add(entry.key);
+      if (parent != null && records.containsKey(parent)) {
+        childrenByParent.putIfAbsent(parent, () => <int>[]).add(entry.key);
+      }
     }
+
     List<ShopCategoryNode> build(int parentId, [Set<int>? path]) {
       final seen = path ?? <int>{};
       final ids = childrenByParent[parentId] ?? <int>[];
@@ -375,11 +424,17 @@ class HomepageApiService {
         final nextPath = <int>{...seen, id};
         final children = build(id, nextPath);
         final node = ShopCategoryNode.fromJson(row, children);
-        if (node.name.trim().isNotEmpty && (row['is_active'] == null || row['is_active'] == true || '${row['is_active']}'.toLowerCase() == '1' || '${row['is_active']}'.toLowerCase() == 'true')) nodes.add(node);
+        if (node.name.trim().isNotEmpty && (row['is_active'] == null || row['is_active'] == true || '${row['is_active']}'.toLowerCase() == '1' || '${row['is_active']}'.toLowerCase() == 'true')) {
+          nodes.add(node);
+        }
       }
-      nodes.sort((a,b) { final order = a.sortOrder.compareTo(b.sortOrder); return order != 0 ? order : a.name.toLowerCase().compareTo(b.name.toLowerCase()); });
+      nodes.sort((a, b) {
+        final order = a.sortOrder.compareTo(b.sortOrder);
+        return order != 0 ? order : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
       return nodes;
     }
+
     final roots = <ShopCategoryNode>[];
     for (final entry in records.entries) {
       final parent = int.tryParse('${entry.value['parent_id'] ?? ''}');
@@ -390,7 +445,10 @@ class HomepageApiService {
         }
       }
     }
-    roots.sort((a,b) { final order = a.sortOrder.compareTo(b.sortOrder); return order != 0 ? order : a.name.toLowerCase().compareTo(b.name.toLowerCase()); });
+    roots.sort((a, b) {
+      final order = a.sortOrder.compareTo(b.sortOrder);
+      return order != 0 ? order : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
     return roots;
   }
 
@@ -402,24 +460,37 @@ class HomepageApiService {
       _get('flash-deals').catchError((_) => null),
     ]);
     if (results.every((e) => e == null)) throw Exception('Homepage APIs are unavailable');
-    final sliderRaw = _findList(results[0], ['sliders','data','items']);
-    final allSliders = sliderRaw.whereType<Map>().map((e) => HomeSlider.fromJson(Map<String,dynamic>.from(e))).where((e) => e.image.startsWith('http') && e.active).toList();
-    final main = <HomeSlider>[]; final offers = <HomeSlider>[];
+    final sliderRaw = _findList(results[0], ['sliders', 'data', 'items']);
+    final allSliders = sliderRaw.whereType().map((e) => HomeSlider.fromJson(Map<String, dynamic>.from(e))).where((e) => e.image.startsWith('http') && e.active).toList();
+    final main = <HomeSlider>[];
+    final offers = <HomeSlider>[];
     for (final item in allSliders) {
       final t = item.type;
-      if (t.contains('offer') || t.contains('special')) offers.add(item); else main.add(item);
+      if (t.contains('offer') || t.contains('special')) {
+        offers.add(item);
+      } else {
+        main.add(item);
+      }
     }
-    offers.sort((a,b) => a.sortOrder.compareTo(b.sortOrder));
-    final settings = _findMap(results[1], ['settings','app_settings']);
+    offers.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    final settings = _findMap(results[1], ['settings', 'app_settings']);
     final cats = await _fetchCompleteCategoryTree(results[2]);
-    final dealMap = _findMap(results[3], ['flash_deal','deal']);
+    final dealMap = _findMap(results[3], ['flash_deal', 'deal']);
     final dealRoot = _map(results[3]);
     final activeValue = dealMap['active'] ?? dealMap['is_active'] ?? dealRoot['active'] ?? dealRoot['is_active'] ?? false;
     final active = activeValue == true || '$activeValue'.toLowerCase() == '1' || '$activeValue'.toLowerCase() == 'true';
     final remaining = int.tryParse('${dealMap['remaining_seconds'] ?? dealRoot['remaining_seconds'] ?? 0}') ?? 0;
-    final dealList = _findList(results[3], ['products','data','items']);
-    final products = dealList.whereType<Map>().map((e) => Product.fromJson(Map<String,dynamic>.from(e))).where((e) => e.id > 0).toList();
-    return HomepageData(mainSliders: main, offerSliders: offers, categories: cats, flashProducts: products, settings: settings, flashActive: active, flashRemaining: remaining);
+    final dealList = _findList(results[3], ['products', 'data', 'items']);
+    final products = dealList.whereType().map((e) => Product.fromJson(Map<String, dynamic>.from(e))).where((e) => e.id > 0).toList();
+    return HomepageData(
+      mainSliders: main,
+      offerSliders: offers,
+      categories: cats,
+      flashProducts: products,
+      settings: settings,
+      flashActive: active,
+      flashRemaining: remaining,
+    );
   }
 }
 
@@ -456,7 +527,7 @@ class ProductApiService {
         throw Exception('Product list was not found in API response');
       }
       final list = (results['data'] as List)
-          .whereType<Map>()
+          .whereType()
           .map((item) => Product.fromJson(Map<String, dynamic>.from(item)))
           .where((product) => product.id > 0 && product.name.isNotEmpty)
           .toList();
@@ -506,9 +577,12 @@ String normalizedProductSource(String raw) {
 
 String productSourceLabel(String raw) {
   switch (normalizedProductSource(raw)) {
-    case 'cj': return 'CJ Dropshipping';
-    case 'aliexpress': return 'AliExpress';
-    default: return 'Own Product';
+    case 'cj':
+      return 'CJ Dropshipping';
+    case 'aliexpress':
+      return 'AliExpress';
+    default:
+      return 'Own Product';
   }
 }
 
@@ -638,7 +712,7 @@ class AuthApiService {
     await prefs.remove(_tokenKey);
   }
 
-  static Future<Map<String, dynamic>> _send(
+  static Future> _send(
     String method,
     String path, {
     Map<String, dynamic>? data,
@@ -691,7 +765,7 @@ class AuthApiService {
     return <String, dynamic>{};
   }
 
-  static Future<Map<String, dynamic>> login(String identifier, String password) async {
+  static Future> login(String identifier, String password) async {
     final value = identifier.trim();
     if (value.isEmpty) throw Exception('ইমেইল অথবা আন্তর্জাতিক ফরম্যাটে মোবাইল নম্বর লিখুন।');
     final result = await _send('POST', '/login', data: {
@@ -704,7 +778,7 @@ class AuthApiService {
     return _userFrom(result);
   }
 
-  static Future<Map<String, dynamic>> register({
+  static Future> register({
     required String name,
     required String email,
     required String phone,
@@ -727,7 +801,7 @@ class AuthApiService {
     return _userFrom(result);
   }
 
-  static Future<Map<String, dynamic>> profile() async =>
+  static Future> profile() async =>
       _send('GET', '/profile', authenticated: true);
 
   static Future<void> logout() async {
@@ -750,22 +824,31 @@ class ProductImage extends StatelessWidget {
   Widget build(BuildContext context) {
     if (url.trim().isEmpty) {
       return Container(
-        width: width, height: height, color: const Color(0xFFF3F3F3),
+        width: width,
+        height: height,
+        color: const Color(0xFFF3F3F3),
         alignment: Alignment.center,
         child: const Icon(Icons.image_not_supported_outlined, color: Colors.grey, size: 34),
       );
     }
     return Image.network(
-      url, width: width, height: height, fit: fit,
+      url,
+      width: width,
+      height: height,
+      fit: fit,
       errorBuilder: (_, __, ___) => Container(
-        width: width, height: height, color: const Color(0xFFF3F3F3),
+        width: width,
+        height: height,
+        color: const Color(0xFFF3F3F3),
         alignment: Alignment.center,
         child: const Icon(Icons.broken_image_outlined, color: Colors.grey, size: 34),
       ),
       loadingBuilder: (context, child, progress) => progress == null
           ? child
           : Container(
-              width: width, height: height, color: const Color(0xFFF3F3F3),
+              width: width,
+              height: height,
+              color: const Color(0xFFF3F3F3),
               alignment: Alignment.center,
               child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: gold)),
             ),
@@ -801,16 +884,397 @@ class CartItem {
       );
 }
 
+class TrackingEvent {
+  final String title;
+  final String time;
+  final String note;
+  const TrackingEvent({required this.title, required this.time, required this.note});
+}
+
 class ShopOrder {
   final String id, date, address, status, payment, delivery, note, source;
+  final String trackingNumber, courierName, estimatedDelivery;
   final double total;
   final List<String> items;
+  int trackingStep; // 0: Pending, 1: Confirmed, 2: Packed, 3: Out for Delivery, 4: Delivered
+  final List<TrackingEvent> trackingHistory;
+
   ShopOrder({
-    required this.id, required this.date, required this.address,
-    required this.status, required this.payment, required this.delivery,
-    required this.note, required this.total, required this.source,
+    required this.id,
+    required this.date,
+    required this.address,
+    required this.status,
+    required this.payment,
+    required this.delivery,
+    required this.note,
+    required this.total,
+    required this.source,
     required this.items,
+    required this.trackingNumber,
+    required this.courierName,
+    required this.estimatedDelivery,
+    this.trackingStep = 1,
+    this.trackingHistory = const [],
   });
+}
+
+class DeliveryBikeTracker extends StatefulWidget {
+  final int step; // 0..4
+  final String courierName;
+  final String eta;
+  final bool autoAnimate;
+
+  const DeliveryBikeTracker({
+    super.key,
+    required this.step,
+    required this.courierName,
+    required this.eta,
+    this.autoAnimate = true,
+  });
+
+  @override
+  State<DeliveryBikeTracker> createState() => _DeliveryBikeTrackerState();
+}
+
+class _DeliveryBikeTrackerState extends State<DeliveryBikeTracker> with SingleTickerProviderStateMixin {
+  late final AnimationController _bobController;
+
+  @override
+  void initState() {
+    super.initState();
+    _bobController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _bobController.dispose();
+    super.dispose();
+  }
+
+  double _targetProgress(int step) {
+    switch (step.clamp(0, 4)) {
+      case 0:
+        return 0.08;
+      case 1:
+        return 0.30;
+      case 2:
+        return 0.56;
+      case 3:
+        return 0.82;
+      default:
+        return 1.0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stages = [
+      tr('পেন্ডিং', 'Pending'),
+      tr('কনফার্মড', 'Confirmed'),
+      tr('প্যাকড', 'Packed'),
+      tr('রাইডার পথে', 'Out'),
+      tr('ডেলিভার্ড', 'Delivered'),
+    ];
+    final target = _targetProgress(widget.step);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: black,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: gold.withValues(alpha: .55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.two_wheeler, color: lightGold, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr('লাইভ ডেলিভারি মুভমেন্ট', 'Live Delivery Movement'),
+                  style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: gold.withValues(alpha: .15),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: gold.withValues(alpha: .5)),
+                ),
+                child: Text(
+                  widget.eta.isEmpty ? tr('শীঘ্রই আসছে', 'On the way') : widget.eta,
+                  style: const TextStyle(color: lightGold, fontSize: 10, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${tr('রাইডার / কুরিয়ার', 'Courier')}: ${widget.courierName}',
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 56,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final trackWidth = constraints.maxWidth - 28;
+                return Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    Positioned(
+                      left: 14,
+                      right: 14,
+                      top: 34,
+                      child: Container(
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white12,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(begin: 0.05, end: target),
+                      duration: const Duration(milliseconds: 1100),
+                      curve: Curves.easeInOutCubic,
+                      builder: (context, progress, _) {
+                        final bikeLeft = (trackWidth * progress).clamp(0.0, trackWidth);
+                        return Stack(
+                          children: [
+                            Positioned(
+                              left: 14,
+                              top: 34,
+                              child: Container(
+                                width: bikeLeft,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(colors: [gold, lightGold]),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: bikeLeft,
+                              top: 0,
+                              child: AnimatedBuilder(
+                                animation: _bobController,
+                                builder: (context, child) {
+                                  final dy = widget.autoAnimate && widget.step < 4
+                                      ? (_bobController.value - 0.5) * 4.0
+                                      : 0.0;
+                                  return Transform.translate(
+                                    offset: Offset(0, dy),
+                                    child: child,
+                                  );
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: panel,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: gold),
+                                    boxShadow: const [BoxShadow(color: Color(0x55D4AF37), blurRadius: 8)],
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.inventory_2, color: lightGold, size: 13),
+                                      SizedBox(width: 2),
+                                      Icon(Icons.two_wheeler, color: gold, size: 20),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: List.generate(stages.length, (i) {
+              final done = i <= widget.step;
+              return Expanded(
+                child: Text(
+                  stages[i],
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: done ? lightGold : Colors.white38,
+                    fontSize: 9.5,
+                    fontWeight: done ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class DeliveryTrackingPage extends StatefulWidget {
+  final List<ShopOrder> orders;
+  final String? initialOrderId;
+  final void Function(String orderId)? onAdvanceStep;
+
+  const DeliveryTrackingPage({
+    super.key,
+    required this.orders,
+    this.initialOrderId,
+    this.onAdvanceStep,
+  });
+
+  @override
+  State<DeliveryTrackingPage> createState() => _DeliveryTrackingPageState();
+}
+
+class _DeliveryTrackingPageState extends State<DeliveryTrackingPage> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _selectedId = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialOrderId != null && widget.initialOrderId!.isNotEmpty) {
+      _selectedId = widget.initialOrderId!;
+    } else if (widget.orders.isNotEmpty) {
+      _selectedId = widget.orders.first.id;
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  ShopOrder? _findOrder() {
+    final query = _searchCtrl.text.trim().toLowerCase();
+    if (query.isNotEmpty) {
+      for (final o in widget.orders) {
+        if (o.id.toLowerCase().contains(query) || o.trackingNumber.toLowerCase().contains(query)) {
+          return o;
+        }
+      }
+    }
+    for (final o in widget.orders) {
+      if (o.id == _selectedId) return o;
+    }
+    return widget.orders.isNotEmpty ? widget.orders.first : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final order = _findOrder();
+    return Scaffold(
+      backgroundColor: black,
+      appBar: AppBar(title: Text(tr('ডেলিভারি ট্র্যাকিং', 'Delivery Tracking'))),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: tr('অর্ডার আইডি বা ট্র্যাকিং নম্বর লিখুন', 'Enter Order ID or Tracking No.'),
+              prefixIcon: const Icon(Icons.search, color: gold),
+              filled: true,
+              fillColor: panel,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (widget.orders.length > 1)
+            SizedBox(
+              height: 40,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: widget.orders.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, i) {
+                  final o = widget.orders[i];
+                  final active = order?.id == o.id;
+                  return ChoiceChip(
+                    label: Text(o.id, style: TextStyle(color: active ? black : cream, fontSize: 11)),
+                    selected: active,
+                    selectedColor: gold,
+                    backgroundColor: panel,
+                    onSelected: (_) => setState(() {
+                      _searchCtrl.clear();
+                      _selectedId = o.id;
+                    }),
+                  );
+                },
+              ),
+            ),
+          const SizedBox(height: 14),
+          if (order == null)
+            EmptyPage(
+              icon: Icons.local_shipping_outlined,
+              title: tr('কোনো অর্ডার পাওয়া যায়নি', 'No order found'),
+              subtitle: tr('অর্ডার কনফার্ম করলে এখানে লাইভ বাইক ট্র্যাকিং দেখতে পাবেন।', 'Place an order to see live bike tracking here.'),
+            )
+          else ...[
+            DeliveryBikeTracker(
+              step: order.trackingStep,
+              courierName: order.courierName,
+              eta: order.estimatedDelivery,
+            ),
+            const SizedBox(height: 14),
+            Card(
+              color: panel,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${tr('অর্ডার আইডি', 'Order ID')}: ${order.id}', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                    Text('${tr('ট্র্যাকিং নম্বর', 'Tracking No.')}: ${order.trackingNumber}', style: const TextStyle(color: cream, fontSize: 12)),
+                    Text('${tr('ঠিকানা', 'Address')}: ${order.address}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                    const Divider(color: gold),
+                    ...order.trackingHistory.map((ev) => ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.check_circle, color: gold, size: 18),
+                          title: Text(ev.title, style: const TextStyle(color: cream, fontWeight: FontWeight.w600)),
+                          subtitle: Text(ev.note, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                          trailing: Text(ev.time, style: const TextStyle(color: lightGold, fontSize: 10)),
+                        )),
+                    if (widget.onAdvanceStep != null && order.trackingStep < 4) ...[
+                      const SizedBox(height: 10),
+                      goldButton(
+                        tr('পরবর্তী ধাপে আপডেট করুন', 'Advance Delivery Stage'),
+                        () {
+                          widget.onAdvanceStep!(order.id);
+                          setState(() {});
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class YourChoicesIntro extends StatefulWidget {
@@ -852,7 +1316,8 @@ class _YourChoicesIntroState extends State<YourChoicesIntro> {
                 children: [
                   const Spacer(),
                   Container(
-                    width: 94, height: 94,
+                    width: 94,
+                    height: 94,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: gold, width: 1.5),
@@ -863,7 +1328,9 @@ class _YourChoicesIntroState extends State<YourChoicesIntro> {
                     child: ClipOval(
                       child: Image.asset(
                         'assets/your_choices_logo.png',
-                        width: 82, height: 82, fit: BoxFit.cover,
+                        width: 82,
+                        height: 82,
+                        fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const Icon(Icons.shopping_bag_outlined, color: lightGold, size: 48),
                       ),
                     ),
@@ -891,7 +1358,8 @@ class _YourChoicesIntroState extends State<YourChoicesIntro> {
 
 class YourChoicesApp extends StatefulWidget {
   const YourChoicesApp({super.key});
-  @override State<YourChoicesApp> createState() => _YourChoicesAppState();
+  @override
+  State<YourChoicesApp> createState() => _YourChoicesAppState();
 }
 
 class _YourChoicesAppState extends State<YourChoicesApp> {
@@ -975,7 +1443,14 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
 
   void signOut() {
     AuthApiService.logout().catchError((_) {});
-    if (mounted) setState(() { loggedIn = false; customerName = ''; customerEmail = ''; phone = ''; });
+    if (mounted) {
+      setState(() {
+        loggedIn = false;
+        customerName = '';
+        customerEmail = '';
+        phone = '';
+      });
+    }
   }
 
   Future<bool> requestLogin() async {
@@ -984,6 +1459,46 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
     if (navigator == null) return false;
     final ok = await navigator.push<bool>(MaterialPageRoute(builder: (_) => AuthPage(onSuccess: signIn)));
     return ok == true && loggedIn;
+  }
+
+  void _advanceOrderStep(String orderId) {
+    final idx = orders.indexWhere((o) => o.id == orderId);
+    if (idx < 0) return;
+    final current = orders[idx];
+    if (current.trackingStep >= 4) return;
+    final nextStep = current.trackingStep + 1;
+    final labels = ['Pending', 'Confirmed', 'Packed', 'Out for Delivery', 'Delivered'];
+    final notes = [
+      'Order received',
+      'Order confirmed & assigned to dispatch',
+      'Parcel packed and handed to rider',
+      'Delivery man picked up parcel and on the way',
+      'Delivered to customer address',
+    ];
+    final nowTime = DateTime.now().toString().substring(11, 16);
+    final updatedHistory = [
+      ...current.trackingHistory,
+      TrackingEvent(title: labels[nextStep], time: nowTime, note: notes[nextStep]),
+    ];
+    setState(() {
+      orders[idx] = ShopOrder(
+        id: current.id,
+        date: current.date,
+        address: current.address,
+        status: labels[nextStep],
+        payment: current.payment,
+        delivery: current.delivery,
+        note: current.note,
+        total: current.total,
+        source: current.source,
+        items: current.items,
+        trackingNumber: current.trackingNumber,
+        courierName: current.courierName,
+        estimatedDelivery: nextStep == 4 ? 'Delivered' : current.estimatedDelivery,
+        trackingStep: nextStep,
+        trackingHistory: updatedHistory,
+      );
+    });
   }
 
   Future<void> openCheckout(List<CartItem> source, {bool fromCart = false}) async {
@@ -996,6 +1511,7 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
     final checkoutItems = source.map((e) => e.copy()).toList();
     final navigator = _navigatorKey.currentState;
     if (navigator == null) return;
+    String? createdOrderId;
     final result = await navigator.push<bool>(MaterialPageRoute(
       builder: (_) => CheckoutPage(
         items: checkoutItems,
@@ -1014,34 +1530,60 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
             groups.putIfAbsent(key, () => <CartItem>[]).add(item);
           }
           var sequence = 0;
+          final nowStr = DateTime.now().toString().substring(0, 16);
+          final timeOnly = DateTime.now().toString().substring(11, 16);
           for (final entry in groups.entries) {
             sequence++;
             final sourceItems = entry.value;
             final sourceSubtotal = sourceItems.fold<double>(0, (sum, item) => sum + item.product.price * item.quantity);
             final sourceShipping = sourceItems.fold<double>(0, (sum, item) => sum + item.shippingFee);
-            final sourceDelivery = sourceItems.map((item) => item.shippingMethodName.isEmpty
-                ? 'Shipping not selected for ${item.product.name}'
-                : '${item.product.name}: ${item.shippingMethodName} (৳${item.shippingFee.toStringAsFixed(2)})${item.shippingEta.isEmpty ? '' : ' • ${item.shippingEta}'}')
+            final sourceDelivery = sourceItems
+                .map((item) => item.shippingMethodName.isEmpty
+                    ? 'Shipping not selected for ${item.product.name}'
+                    : '${item.product.name}: ${item.shippingMethodName} (৳${item.shippingFee.toStringAsFixed(2)})${item.shippingEta.isEmpty ? '' : ' • ${item.shippingEta}'}')
                 .join(' | ');
-            orders.insert(0, ShopOrder(
-              id: 'YC${DateTime.now().millisecondsSinceEpoch}-$sequence',
-              date: DateTime.now().toString().substring(0, 16),
-              address: address,
-              status: 'Pending',
-              payment: payment,
-              delivery: sourceDelivery,
-              note: note,
-              total: sourceSubtotal + sourceShipping,
-              source: entry.key,
-              items: sourceItems.map((e) => '${e.product.name} (${e.variation}) × ${e.quantity}').toList(),
-            ));
+            final orderId = 'YC${DateTime.now().millisecondsSinceEpoch}-$sequence';
+            createdOrderId = orderId;
+            final courier = entry.key == 'Own Product' ? 'Your Choices Express Rider' : '${entry.key} Courier';
+            orders.insert(
+              0,
+              ShopOrder(
+                id: orderId,
+                date: nowStr,
+                address: address,
+                status: 'Out for Delivery',
+                payment: payment,
+                delivery: sourceDelivery,
+                note: note,
+                total: sourceSubtotal + sourceShipping,
+                source: entry.key,
+                items: sourceItems.map((e) => '${e.product.name} (${e.variation}) × ${e.quantity}').toList(),
+                trackingNumber: 'TRK-${DateTime.now().millisecondsSinceEpoch.toString().substring(6)}-$sequence',
+                courierName: courier,
+                estimatedDelivery: '30-45 mins',
+                trackingStep: 3,
+                trackingHistory: [
+                  TrackingEvent(title: 'Pending', time: timeOnly, note: 'Order placed'),
+                  TrackingEvent(title: 'Confirmed', time: timeOnly, note: 'Order confirmed'),
+                  TrackingEvent(title: 'Packed', time: timeOnly, note: 'Parcel packed'),
+                  TrackingEvent(title: 'Out for Delivery', time: timeOnly, note: 'Rider picked up parcel & started'),
+                ],
+              ),
+            );
           }
           if (fromCart) cart.clear();
         }),
       ),
     ));
-    if (result == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order placed successfully!')));
+    if (result == true && mounted && createdOrderId != null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order confirmed! Delivery rider started.')));
+      navigator.push(MaterialPageRoute(
+        builder: (_) => DeliveryTrackingPage(
+          orders: orders,
+          initialOrderId: createdOrderId,
+          onAdvanceStep: _advanceOrderStep,
+        ),
+      ));
     }
   }
 
@@ -1058,7 +1600,9 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
           useMaterial3: true,
         ),
         home: !_introFinished
-            ? YourChoicesIntro(onFinished: () { if (mounted) setState(() => _introFinished = true); })
+            ? YourChoicesIntro(onFinished: () {
+                if (mounted) setState(() => _introFinished = true);
+              })
             : StorePage(
                 loggedIn: loggedIn,
                 customerName: customerName,
@@ -1076,6 +1620,7 @@ class _YourChoicesAppState extends State<YourChoicesApp> {
                 onBuyNow: (p, v, q) => openCheckout([CartItem(p, v, q)]),
                 onCartCheckout: () => openCheckout(cart, fromCart: true),
                 onSetLanguage: _setLanguage,
+                onAdvanceOrderStep: _advanceOrderStep,
               ),
       );
 }
@@ -1093,17 +1638,31 @@ class StorePage extends StatefulWidget {
   final Future<bool> Function() onLogin;
   final VoidCallback onLogout, onCartCheckout;
   final Future<void> Function(bool) onSetLanguage;
+  final void Function(String orderId) onAdvanceOrderStep;
 
   const StorePage({
-    super.key, required this.loggedIn, required this.customerName,
-    required this.customerEmail, required this.phone, required this.cart,
-    required this.cartCount, required this.wishlist, required this.orders,
-    required this.onAdd, required this.onQty, required this.onWishlist,
-    required this.onLogin, required this.onLogout, required this.onBuyNow,
-    required this.onCartCheckout, required this.onSetLanguage,
+    super.key,
+    required this.loggedIn,
+    required this.customerName,
+    required this.customerEmail,
+    required this.phone,
+    required this.cart,
+    required this.cartCount,
+    required this.wishlist,
+    required this.orders,
+    required this.onAdd,
+    required this.onQty,
+    required this.onWishlist,
+    required this.onLogin,
+    required this.onLogout,
+    required this.onBuyNow,
+    required this.onCartCheckout,
+    required this.onSetLanguage,
+    required this.onAdvanceOrderStep,
   });
 
-  @override State<StorePage> createState() => _StorePageState();
+  @override
+  State<StorePage> createState() => _StorePageState();
 }
 
 class _StorePageState extends State<StorePage> {
@@ -1112,7 +1671,6 @@ class _StorePageState extends State<StorePage> {
   List<HomeSlider> _offerSliders = [];
   List<ShopCategoryNode> _websiteCategories = [];
   List<Product> _flashProducts = [];
-  Map<String,dynamic> _appSettings = {};
   bool _flashActive = false;
   Timer? _flashTimer;
   int _flashRemaining = 0;
@@ -1134,7 +1692,12 @@ class _StorePageState extends State<StorePage> {
   }
 
   Future<void> _loadHomepageData() async {
-    if (mounted) setState(() { _homeLoading = true; _homeError = null; });
+    if (mounted) {
+      setState(() {
+        _homeLoading = true;
+        _homeError = null;
+      });
+    }
     try {
       final data = await HomepageApiService.fetch();
       if (!mounted) return;
@@ -1143,20 +1706,27 @@ class _StorePageState extends State<StorePage> {
         _offerSliders = data.offerSliders;
         _websiteCategories = data.categories;
         _flashProducts = data.flashProducts;
-        _appSettings = data.settings;
         _flashActive = data.flashActive;
         _flashRemaining = data.flashRemaining;
         _homeLoading = false;
         _flashTimer?.cancel();
         if (_flashActive && _flashRemaining > 0) {
           _flashTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-            if (!mounted || _flashRemaining <= 0) { timer.cancel(); return; }
+            if (!mounted || _flashRemaining <= 0) {
+              timer.cancel();
+              return;
+            }
             setState(() => _flashRemaining--);
           });
         }
       });
     } catch (e) {
-      if (mounted) setState(() { _homeLoading = false; _homeError = e.toString(); });
+      if (mounted) {
+        setState(() {
+          _homeLoading = false;
+          _homeError = e.toString();
+        });
+      }
     }
   }
 
@@ -1224,29 +1794,16 @@ class _StorePageState extends State<StorePage> {
 
   void goTab(int value) => setState(() => tab = value);
 
-  void openSearch() {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        final controller = TextEditingController(text: search);
-        return AlertDialog(
-          backgroundColor: panel,
-          title: Text(tr('পণ্য খুঁজুন', 'Search products'), style: const TextStyle(color: gold)),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: tr('পণ্যের নাম লিখুন', 'Enter product name'),
-              prefixIcon: const Icon(Icons.search, color: gold),
-            ),
-            onSubmitted: (v) { setState(() => search = v); Navigator.pop(ctx); goTab(0); },
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('বন্ধ', 'CANCEL'))),
-            ElevatedButton(onPressed: () { setState(() => search = controller.text.trim()); Navigator.pop(ctx); goTab(0); }, child: Text(tr('খুঁজুন', 'SEARCH'))),
-          ],
-        );
-      },
+  void _openTracking([String? orderId]) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DeliveryTrackingPage(
+          orders: widget.orders,
+          initialOrderId: orderId,
+          onAdvanceStep: widget.onAdvanceOrderStep,
+        ),
+      ),
     );
   }
 
@@ -1257,11 +1814,13 @@ class _StorePageState extends State<StorePage> {
       appBar: AppBar(
         toolbarHeight: 72,
         leadingWidth: 48,
-        leading: Builder(builder: (drawerContext) => IconButton(
-          tooltip: tr('মেনু', 'Menu'),
-          onPressed: () => Scaffold.of(drawerContext).openDrawer(),
-          icon: const Icon(Icons.menu, color: gold, size: 27),
-        )),
+        leading: Builder(
+          builder: (drawerContext) => IconButton(
+            tooltip: tr('মেনু', 'Menu'),
+            onPressed: () => Scaffold.of(drawerContext).openDrawer(),
+            icon: const Icon(Icons.menu, color: gold, size: 27),
+          ),
+        ),
         titleSpacing: 0,
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1272,6 +1831,7 @@ class _StorePageState extends State<StorePage> {
           ],
         ),
         actions: [
+          IconButton(tooltip: tr('ডেলিভারি ট্র্যাক', 'Track Delivery'), onPressed: () => _openTracking(), icon: const Icon(Icons.two_wheeler, color: gold)),
           IconButton(tooltip: tr('প্রোফাইল', 'Profile'), onPressed: openProfile, icon: const Icon(Icons.person_outline, color: gold)),
         ],
       ),
@@ -1294,7 +1854,14 @@ class _StorePageState extends State<StorePage> {
           NavigationDestination(icon: const Icon(Icons.home_outlined), label: tr('হোম', 'Home')),
           NavigationDestination(icon: const Icon(Icons.grid_view_outlined), label: tr('ক্যাটাগরি', 'Categories')),
           NavigationDestination(icon: const Icon(Icons.local_offer_outlined), label: tr('অফার', 'Offers')),
-          NavigationDestination(icon: const Icon(Icons.shopping_cart_outlined), label: tr('কার্ট', 'Cart')),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: widget.cartCount > 0,
+              label: Text('${widget.cartCount}', style: const TextStyle(fontSize: 9)),
+              child: const Icon(Icons.shopping_cart_outlined),
+            ),
+            label: tr('কার্ট', 'Cart'),
+          ),
           NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), label: tr('আমার অর্ডার', 'My Orders')),
         ],
       ),
@@ -1324,7 +1891,7 @@ class _StorePageState extends State<StorePage> {
               _drawerItem(Icons.local_offer_outlined, tr('অফার', 'Offers'), () => goTab(2)),
               _drawerItem(Icons.favorite_border, tr('উইশলিস্ট', 'Wishlist'), openWishlist),
               _drawerItem(Icons.receipt_long_outlined, tr('আমার অর্ডার', 'My Orders'), () => goTab(4)),
-              _drawerItem(Icons.local_shipping_outlined, tr('অর্ডার ট্র্যাক', 'Track Order'), () => goTab(4)),
+              _drawerItem(Icons.two_wheeler, tr('ডেলিভারি ট্র্যাক', 'Track Delivery'), () => _openTracking()),
               _drawerItem(Icons.support_agent, tr('কাস্টমার সাপোর্ট', 'Customer Support'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportPage()))),
               _drawerItem(Icons.info_outline, tr('আমাদের সম্পর্কে', 'About Us'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutPage()))),
               _drawerItem(Icons.settings_outlined, tr('সেটিংস / ভাষা', 'Settings / Language'), openLanguage),
@@ -1337,21 +1904,47 @@ class _StorePageState extends State<StorePage> {
   Widget _drawerItem(IconData icon, String label, VoidCallback action) => ListTile(
         leading: Icon(icon, color: gold),
         title: Text(label),
-        onTap: () { Navigator.pop(context); action(); },
+        onTap: () {
+          Navigator.pop(context);
+          action();
+        },
       );
 
   void openProfile() {
-    if (!widget.loggedIn) { widget.onLogin(); return; }
-    Navigator.push(context, MaterialPageRoute(builder: (_) => ProfilePage(
-      loggedIn: widget.loggedIn, name: widget.customerName, email: widget.customerEmail, phone: widget.phone,
-      orders: widget.orders, onLogin: widget.onLogin, onLogout: widget.onLogout, onSetLanguage: widget.onSetLanguage,
-    )));
+    if (!widget.loggedIn) {
+      widget.onLogin();
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProfilePage(
+          loggedIn: widget.loggedIn,
+          name: widget.customerName,
+          email: widget.customerEmail,
+          phone: widget.phone,
+          orders: widget.orders,
+          onLogin: widget.onLogin,
+          onLogout: widget.onLogout,
+          onSetLanguage: widget.onSetLanguage,
+          onAdvanceOrderStep: widget.onAdvanceOrderStep,
+        ),
+      ),
+    );
   }
 
-  void openWishlist() => Navigator.push(context, MaterialPageRoute(builder: (_) => WishlistPage(
-    products: _products, wishlist: widget.wishlist, onWishlist: widget.onWishlist,
-    onOpen: openDetails, onAdd: (p) => widget.onAdd(p, p.variations.first, 1),
-  )));
+  void openWishlist() => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => WishlistPage(
+            products: _products,
+            wishlist: widget.wishlist,
+            onWishlist: widget.onWishlist,
+            onOpen: openDetails,
+            onAdd: (p) => widget.onAdd(p, p.variations.first, 1),
+          ),
+        ),
+      );
 
   void openLanguage() => showDialog(
         context: context,
@@ -1359,26 +1952,42 @@ class _StorePageState extends State<StorePage> {
           backgroundColor: panel,
           title: Text(tr('ভাষা নির্বাচন', 'Choose Language'), style: const TextStyle(color: gold)),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            ListTile(title: const Text('বাংলা'), onTap: () { widget.onSetLanguage(true); Navigator.pop(ctx); }),
-            ListTile(title: const Text('English'), onTap: () { widget.onSetLanguage(false); Navigator.pop(ctx); }),
+            ListTile(
+              title: const Text('বাংলা'),
+              onTap: () {
+                widget.onSetLanguage(true);
+                Navigator.pop(ctx);
+              },
+            ),
+            ListTile(
+              title: const Text('English'),
+              onTap: () {
+                widget.onSetLanguage(false);
+                Navigator.pop(ctx);
+              },
+            ),
           ]),
         ),
       );
 
   Widget homePage() {
-    final shown = _products.where((p) =>
-        (category == 'All' || p.websiteCategory == category || p.category == category || p.subcategory == category || p.subsubcategory == category) &&
-        (subcategory.isEmpty || p.subcategory == subcategory) &&
-        (subsubcategory.isEmpty || p.subsubcategory == subsubcategory) &&
-        (search.isEmpty || p.name.toLowerCase().contains(search.toLowerCase()) || p.category.toLowerCase().contains(search.toLowerCase())) &&
-        p.price <= maxPrice).toList();
+    final shown = _products
+        .where((p) =>
+            (category == 'All' || p.websiteCategory == category || p.category == category || p.subcategory == category || p.subsubcategory == category) &&
+            (subcategory.isEmpty || p.subcategory == subcategory) &&
+            (subsubcategory.isEmpty || p.subsubcategory == subsubcategory) &&
+            (search.isEmpty || p.name.toLowerCase().contains(search.toLowerCase()) || p.category.toLowerCase().contains(search.toLowerCase())) &&
+            p.price <= maxPrice)
+        .toList();
     final featured = shown.take(8).toList();
     return Container(
       color: black,
       child: RefreshIndicator(
         color: gold,
         backgroundColor: panel,
-        onRefresh: () async { await Future.wait([_loadProducts(reset: true), _loadHomepageData()]); },
+        onRefresh: () async {
+          await Future.wait([_loadProducts(reset: true), _loadHomepageData()]);
+        },
         child: ListView(
           controller: _homeScrollController,
           physics: const AlwaysScrollableScrollPhysics(),
@@ -1389,46 +1998,89 @@ class _StorePageState extends State<StorePage> {
             if (_homeError != null && _mainSliders.isEmpty) _homeRetryBanner(),
             if (_websiteCategories.isNotEmpty) ...[
               _homeHeadingDark(tr('ক্যাটাগরি', 'Categories'), Icons.grid_view_rounded, () => goTab(1)),
-              SizedBox(height: 118, child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 14), scrollDirection: Axis.horizontal,
-                itemCount: _websiteCategories.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (context, i) {
-                  final c = _websiteCategories[i];
-                  return GestureDetector(onTap: () { setState(() { category = c.name; subcategory = ''; subsubcategory = ''; }); goTab(1); }, child: Container(
-                    width: 100, padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: gold.withValues(alpha:.55))),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      if (c.image.startsWith('http')) ClipRRect(borderRadius: BorderRadius.circular(30), child: Image.network(c.image, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_,__,___) => const Icon(Icons.category,color:gold,size:38))) else const Icon(Icons.category, color: gold, size: 38),
-                      const SizedBox(height: 7), Text(c.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: cream, fontSize: 11, fontWeight: FontWeight.w700)),
-                    ]),
-                  ));
-                },
-              )),
+              SizedBox(
+                height: 118,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _websiteCategories.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (context, i) {
+                    final c = _websiteCategories[i];
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          category = c.name;
+                          subcategory = '';
+                          subsubcategory = '';
+                        });
+                        goTab(1);
+                      },
+                      child: Container(
+                        width: 100,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: gold.withValues(alpha: .55))),
+                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          if (c.image.startsWith('http'))
+                            ClipRRect(borderRadius: BorderRadius.circular(30), child: Image.network(c.image, width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.category, color: gold, size: 38)))
+                          else
+                            const Icon(Icons.category, color: gold, size: 38),
+                          const SizedBox(height: 7),
+                          Text(c.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: cream, fontSize: 11, fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                    );
+                  },
+                ),
+              ),
             ],
             if (_offerSliders.isNotEmpty) ...[
               _homeHeadingDark(tr('বিশেষ অফার', 'Special Offers'), Icons.local_offer, () => goTab(2)),
-              SizedBox(height: 142, child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 14), scrollDirection: Axis.horizontal,
-                itemCount: _offerSliders.length, separatorBuilder: (_,__) => const SizedBox(width: 10),
-                itemBuilder: (context, i) => _offerSliderCard(_offerSliders[i]),
-              )),
+              SizedBox(
+                height: 142,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _offerSliders.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (context, i) => _offerSliderCard(_offerSliders[i]),
+                ),
+              ),
             ],
             if (_flashActive && _flashProducts.isNotEmpty) ...[
               _homeHeadingDark(tr('ফ্ল্যাশ ডিল', 'Flash Deals'), Icons.flash_on, () => goTab(2)),
-              if (_flashRemaining > 0) Padding(padding: const EdgeInsets.symmetric(horizontal: 15), child: Text('${tr('সময় বাকি', 'Time left')}: ${_formatCountdown(_flashRemaining)}', style: const TextStyle(color: lightGold, fontWeight: FontWeight.bold))),
+              if (_flashRemaining > 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 15),
+                  child: Text('${tr('সময় বাকি', 'Time left')}: ${_formatCountdown(_flashRemaining)}', style: const TextStyle(color: lightGold, fontWeight: FontWeight.bold)),
+                ),
               const SizedBox(height: 9),
               _productHorizontalList(_flashProducts),
             ],
             _homeHeadingDark(tr('নতুন ও জনপ্রিয় পণ্য', 'Featured Products'), Icons.workspace_premium, () => goTab(1)),
-            if (featured.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: GridView.builder(
-              shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: featured.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .70, crossAxisSpacing: 10, mainAxisSpacing: 10),
-              itemBuilder: (context, i) => _featuredProductCard(featured[i]),
-            )),
+            if (featured.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: featured.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .70, crossAxisSpacing: 10, mainAxisSpacing: 10),
+                  itemBuilder: (context, i) => _featuredProductCard(featured[i]),
+                ),
+              ),
             if (_isLoadingProducts && _products.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: gold))),
-            if (_productError != null && _products.isEmpty) Padding(padding: const EdgeInsets.all(18), child: Column(children: [Text('${tr('পণ্য লোড করা যায়নি','Could not load products')}: $_productError', style: const TextStyle(color: Colors.red)), TextButton(onPressed: () => _loadProducts(reset: true), child: Text(tr('আবার চেষ্টা করুন','Retry')))])),
+            if (_productError != null && _products.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(children: [
+                  Text('${tr('পণ্য লোড করা যায়নি', 'Could not load products')}: $_productError', style: const TextStyle(color: Colors.red)),
+                  TextButton(onPressed: () => _loadProducts(reset: true), child: Text(tr('আবার চেষ্টা করুন', 'Retry'))),
+                ]),
+              ),
             if (_isLoadingMore) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator(color: gold))),
-            const SizedBox(height: 20), const ShopFooter(),
+            const SizedBox(height: 20),
+            const ShopFooter(),
           ],
         ),
       ),
@@ -1436,102 +2088,252 @@ class _StorePageState extends State<StorePage> {
   }
 
   String _formatCountdown(int seconds) {
-    final h = seconds ~/ 3600; final m = (seconds % 3600) ~/ 60; final s = seconds % 60;
-    return '${h.toString().padLeft(2,'0')}:${m.toString().padLeft(2,'0')}:${s.toString().padLeft(2,'0')}';
+    final h = seconds ~/ 3600;
+    final m = (seconds % 3600) ~/ 60;
+    final s = seconds % 60;
+    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
   Widget _homeHeadingDark(String title, IconData icon, VoidCallback onSeeAll) => Padding(
-    padding: const EdgeInsets.fromLTRB(15, 19, 12, 10),
-    child: Row(children: [Icon(icon,color:gold,size:22), const SizedBox(width:8), Expanded(child: Text(title,style:const TextStyle(color:cream,fontSize:17,fontWeight:FontWeight.w800))), TextButton(onPressed:onSeeAll, child:Text(tr('সব দেখুন','See All'),style:const TextStyle(color:lightGold,fontSize:11))) ]),
-  );
+        padding: const EdgeInsets.fromLTRB(15, 19, 12, 10),
+        child: Row(children: [
+          Icon(icon, color: gold, size: 22),
+          const SizedBox(width: 8),
+          Expanded(child: Text(title, style: const TextStyle(color: cream, fontSize: 17, fontWeight: FontWeight.w800))),
+          TextButton(onPressed: onSeeAll, child: Text(tr('সব দেখুন', 'See All'), style: const TextStyle(color: lightGold, fontSize: 11))),
+        ]),
+      );
 
-  Widget _homeRetryBanner() => Padding(padding: const EdgeInsets.all(14), child: Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:gold.withValues(alpha:.4))), child: Row(children:[const Icon(Icons.cloud_off,color:gold),const SizedBox(width:10),Expanded(child:Text(tr('হোমপেজের কিছু তথ্য লোড হয়নি','Some homepage content could not load'),style:const TextStyle(color:cream))),TextButton(onPressed:_loadHomepageData,child:Text(tr('আবার চেষ্টা','Retry'),style:const TextStyle(color:lightGold))) ])));
+  Widget _homeRetryBanner() => Padding(
+        padding: const EdgeInsets.all(14),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: gold.withValues(alpha: .4))),
+          child: Row(children: [
+            const Icon(Icons.cloud_off, color: gold),
+            const SizedBox(width: 10),
+            Expanded(child: Text(tr('হোমপেজের কিছু তথ্য লোড হয়নি', 'Some homepage content could not load'), style: const TextStyle(color: cream))),
+            TextButton(onPressed: _loadHomepageData, child: Text(tr('আবার চেষ্টা', 'Retry'), style: const TextStyle(color: lightGold))),
+          ]),
+        ),
+      );
 
-  Widget _buildMainSlider() => SizedBox(height:205, child: PageView.builder(
-    itemCount:_mainSliders.length,
-    itemBuilder:(context,index){ final slide=_mainSliders[index]; return GestureDetector(onTap:()=>_openExternalLink(slide.link), child:Container(margin:const EdgeInsets.fromLTRB(12,12,12,4),clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withValues(alpha:.65))),child:Stack(fit:StackFit.expand,children:[
-      slide.mediaType == 'video' ? Container(color:panel,child:const Center(child:Icon(Icons.play_circle_outline,color:gold,size:58))) : Image.network(slide.image,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:panel,child:const Icon(Icons.image_not_supported,color:gold,size:40))),
-      DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.bottomLeft,end:Alignment.topRight,colors:[black.withValues(alpha:.85),Colors.transparent]))),
-      if(slide.title.isNotEmpty || slide.description.isNotEmpty) Positioned(left:16,right:16,bottom:16,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[if(slide.title.isNotEmpty) Text(slide.title,style:const TextStyle(color:cream,fontSize:20,fontWeight:FontWeight.w900)),if(slide.description.isNotEmpty) Text(slide.description,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:lightGold,fontSize:12))])),
-    ])) );},
-  ));
+  Widget _buildMainSlider() => SizedBox(
+        height: 205,
+        child: PageView.builder(
+          itemCount: _mainSliders.length,
+          itemBuilder: (context, index) {
+            final slide = _mainSliders[index];
+            return GestureDetector(
+              onTap: () => _openExternalLink(slide.link),
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withValues(alpha: .65))),
+                child: Stack(fit: StackFit.expand, children: [
+                  slide.mediaType == 'video'
+                      ? Container(color: panel, child: const Center(child: Icon(Icons.play_circle_outline, color: gold, size: 58)))
+                      : Image.network(slide.image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: panel, child: const Icon(Icons.image_not_supported, color: gold, size: 40))),
+                  DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomLeft, end: Alignment.topRight, colors: [black.withValues(alpha: .85), Colors.transparent]))),
+                  if (slide.title.isNotEmpty || slide.description.isNotEmpty)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 16,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        if (slide.title.isNotEmpty) Text(slide.title, style: const TextStyle(color: cream, fontSize: 20, fontWeight: FontWeight.w900)),
+                        if (slide.description.isNotEmpty) Text(slide.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: lightGold, fontSize: 12)),
+                      ]),
+                    ),
+                ]),
+              ),
+            );
+          },
+        ),
+      );
 
-  Widget _offerSliderCard(HomeSlider slide) => GestureDetector(onTap:()=>_openExternalLink(slide.link),child:Container(width:270,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(15),border:Border.all(color:gold.withValues(alpha:.55))),child:Stack(fit:StackFit.expand,children:[slide.mediaType == 'video' ? Container(color:panel,child:const Center(child:Icon(Icons.play_circle_outline,color:gold,size:48))) : Image.network(slide.image,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:panel,child:const Icon(Icons.local_offer,color:gold))),Container(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.bottomCenter,end:Alignment.topCenter,colors:[black.withValues(alpha:.88),Colors.transparent]))),Positioned(left:12,right:12,bottom:10,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[if(slide.title.isNotEmpty) Text(slide.title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:cream,fontWeight:FontWeight.bold,fontSize:14)),if(slide.buttonText.isNotEmpty) Text(slide.buttonText,style:const TextStyle(color:lightGold,fontSize:11))]))])));
+  Widget _offerSliderCard(HomeSlider slide) => GestureDetector(
+        onTap: () => _openExternalLink(slide.link),
+        child: Container(
+          width: 270,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: gold.withValues(alpha: .55))),
+          child: Stack(fit: StackFit.expand, children: [
+            slide.mediaType == 'video'
+                ? Container(color: panel, child: const Center(child: Icon(Icons.play_circle_outline, color: gold, size: 48)))
+                : Image.network(slide.image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: panel, child: const Icon(Icons.local_offer, color: gold))),
+            Container(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [black.withValues(alpha: .88), Colors.transparent]))),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 10,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (slide.title.isNotEmpty) Text(slide.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontWeight: FontWeight.bold, fontSize: 14)),
+                if (slide.buttonText.isNotEmpty) Text(slide.buttonText, style: const TextStyle(color: lightGold, fontSize: 11)),
+              ]),
+            ),
+          ]),
+        ),
+      );
 
   void _openExternalLink(String link) {
     if (link.isEmpty) return;
-    // External links are intentionally not launched until a URL-launch plugin is configured.
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('এই লিংক খোলার সুবিধা পরবর্তী ধাপে যুক্ত হবে','Link opening will be enabled in a later step'))));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('এই লিংক খোলার সুবিধা পরবর্তী ধাপে যুক্ত হবে', 'Link opening will be enabled in a later step'))));
   }
 
-  Widget _productHorizontalList(List<Product> products) => SizedBox(height:245,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:12),scrollDirection:Axis.horizontal,itemCount:products.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,i)=>SizedBox(width:155,child:_featuredProductCard(products[i]))));
+  Widget _productHorizontalList(List<Product> products) => SizedBox(
+        height: 245,
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          scrollDirection: Axis.horizontal,
+          itemCount: products.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, i) => SizedBox(width: 155, child: _featuredProductCard(products[i])),
+        ),
+      );
 
   Widget _featuredProductCard(Product p) {
-    final discount = p.oldPrice > p.price && p.oldPrice > 0 ? ((p.oldPrice-p.price)/p.oldPrice*100).round() : 0;
-    return GestureDetector(onTap:()=>openDetails(p),child:Container(decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(15),border:Border.all(color:gold.withValues(alpha:.55))),clipBehavior:Clip.antiAlias,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Expanded(child:Stack(fit:StackFit.expand,children:[ProductImage(url:p.image,fit:BoxFit.cover),if(discount>0) Positioned(left:7,top:7,child:Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:4),decoration:BoxDecoration(color:black,borderRadius:BorderRadius.circular(12)),child:Text('$discount% OFF',style:const TextStyle(color:lightGold,fontSize:10,fontWeight:FontWeight.bold)))),Positioned(right:0,top:0,child:IconButton(onPressed:()=>widget.onWishlist(p),icon:Icon(widget.wishlist.contains(p.id)?Icons.favorite:Icons.favorite_border,color:black))) ])),
-      Padding(padding:const EdgeInsets.fromLTRB(9,7,9,2),child:Text(p.name,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:black,fontWeight:FontWeight.bold,fontSize:12))),
-      Padding(padding:const EdgeInsets.fromLTRB(9,3,9,8),child:Row(children:[Expanded(child:Text('৳${p.price.toStringAsFixed(0)}',style:const TextStyle(color:black,fontSize:16,fontWeight:FontWeight.w900))),IconButton(onPressed:()=>widget.onAdd(p,p.variations.first,1),visualDensity:VisualDensity.compact,icon:const Icon(Icons.add_shopping_cart,color:black))])),
-    ])));
+    final discount = p.oldPrice > p.price && p.oldPrice > 0 ? ((p.oldPrice - p.price) / p.oldPrice * 100).round() : 0;
+    return GestureDetector(
+      onTap: () => openDetails(p),
+      child: Container(
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: gold.withValues(alpha: .55))),
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Stack(fit: StackFit.expand, children: [
+              ProductImage(url: p.image, fit: BoxFit.cover),
+              if (discount > 0)
+                Positioned(
+                  left: 7,
+                  top: 7,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                    decoration: BoxDecoration(color: black, borderRadius: BorderRadius.circular(12)),
+                    child: Text('$discount% OFF', style: const TextStyle(color: lightGold, fontSize: 10, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              Positioned(
+                right: 0,
+                top: 0,
+                child: IconButton(
+                  onPressed: () => widget.onWishlist(p),
+                  icon: Icon(widget.wishlist.contains(p.id) ? Icons.favorite : Icons.favorite_border, color: black),
+                ),
+              ),
+            ]),
+          ),
+          Padding(padding: const EdgeInsets.fromLTRB(9, 7, 9, 2), child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: black, fontWeight: FontWeight.bold, fontSize: 12))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(9, 3, 9, 8),
+            child: Row(children: [
+              Expanded(child: Text('৳${p.price.toStringAsFixed(0)}', style: const TextStyle(color: black, fontSize: 16, fontWeight: FontWeight.w900))),
+              IconButton(onPressed: () => widget.onAdd(p, p.variations.first, 1), visualDensity: VisualDensity.compact, icon: const Icon(Icons.add_shopping_cart, color: black)),
+            ]),
+          ),
+        ]),
+      ),
+    );
   }
 
   Widget categoriesPage() => Container(
-    color: black,
-    child: ListView(padding: const EdgeInsets.fromLTRB(14, 16, 14, 24), children: [
-      SectionTitle(tr('এক্সপ্লোর ক্যাটাগরি', 'Explore Categories')),
-      Text(tr('আপনার পছন্দের বিভাগটি বেছে নিন', 'Discover products by category'), style: const TextStyle(color: lightGold, fontSize: 12)),
-      const SizedBox(height: 16),
-      if (_websiteCategories.isEmpty)
-        Padding(padding: const EdgeInsets.all(24), child: Column(children: [
-          const Icon(Icons.category_outlined, color: gold, size: 40),
-          const SizedBox(height: 8),
-          Text(tr('ক্যাটাগরি পাওয়া যায়নি', 'No categories available'), style: const TextStyle(color: cream)),
-          TextButton(onPressed: _loadHomepageData, child: Text(tr('আবার চেষ্টা করুন', 'Retry'))),
-        ]))
-      else
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _websiteCategories.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .94, crossAxisSpacing: 12, mainAxisSpacing: 12),
-          itemBuilder: (context, index) {
-            final node = _websiteCategories[index];
-            return _LuxuryCategoryCard(node: node, onTap: () => _openCategoryBrowser(node));
-          },
-        ),
-      const SizedBox(height: 20), const ShopFooter(),
-    ]),
-  );
+        color: black,
+        child: ListView(padding: const EdgeInsets.fromLTRB(14, 16, 14, 24), children: [
+          SectionTitle(tr('এক্সপ্লোর ক্যাটাগরি', 'Explore Categories')),
+          Text(tr('আপনার পছন্দের বিভাগটি বেছে নিন', 'Discover products by category'), style: const TextStyle(color: lightGold, fontSize: 12)),
+          const SizedBox(height: 16),
+          if (_websiteCategories.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(children: [
+                const Icon(Icons.category_outlined, color: gold, size: 40),
+                const SizedBox(height: 8),
+                Text(tr('ক্যাটাগরি পাওয়া যায়নি', 'No categories available'), style: const TextStyle(color: cream)),
+                TextButton(onPressed: _loadHomepageData, child: Text(tr('আবার চেষ্টা করুন', 'Retry'))),
+              ]),
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _websiteCategories.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .94, crossAxisSpacing: 12, mainAxisSpacing: 12),
+              itemBuilder: (context, index) {
+                final node = _websiteCategories[index];
+                return _LuxuryCategoryCard(node: node, onTap: () => _openCategoryBrowser(node));
+              },
+            ),
+          const SizedBox(height: 20),
+          const ShopFooter(),
+        ]),
+      );
 
   void _openCategoryBrowser(ShopCategoryNode node) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryBrowserPage(
-      root: node,
-      onSelect: (selected) {
-        setState(() { category = selected.name; subcategory = ''; subsubcategory = ''; });
-        Navigator.popUntil(context, (route) => route.isFirst);
-        goTab(0);
-      },
-    )));
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CategoryBrowserPage(
+          root: node,
+          onSelect: (selected) {
+            setState(() {
+              category = selected.name;
+              subcategory = '';
+              subsubcategory = '';
+            });
+            Navigator.popUntil(context, (route) => route.isFirst);
+            goTab(0);
+          },
+        ),
+      ),
+    );
   }
 
   Widget offersPage() {
-    final deals = _products.where((p)=>p.oldPrice>p.price).toList();
-    return Container(color:black,child:ListView(padding:const EdgeInsets.all(14),children:[
-      SectionTitle(tr('বিশেষ অফার','Special Offers')),
-      if(_offerSliders.isEmpty && deals.isEmpty) Padding(padding:const EdgeInsets.all(24),child:Text(tr('বর্তমানে কোনো অফার পাওয়া যায়নি','No offers are available right now'),style:const TextStyle(color:cream))),
-      ..._offerSliders.map((slide)=>Padding(padding:const EdgeInsets.only(bottom:12),child:AspectRatio(aspectRatio:16/7,child:_offerSliderCard(slide)))),
-      ...deals.map((p)=>Card(color:panel,child:ListTile(leading:SizedBox(width:52,height:52,child:ProductImage(url:p.image,fit:BoxFit.cover)),title:Text(p.name,style:const TextStyle(color:cream)),subtitle:Text('৳${p.price.toStringAsFixed(0)} • ৳${p.oldPrice.toStringAsFixed(0)}',style:const TextStyle(color:gold)),onTap:()=>openDetails(p)))),
-      const ShopFooter(),
-    ]));
+    final deals = _products.where((p) => p.oldPrice > p.price).toList();
+    return Container(
+      color: black,
+      child: ListView(padding: const EdgeInsets.all(14), children: [
+        SectionTitle(tr('বিশেষ অফার', 'Special Offers')),
+        if (_offerSliders.isEmpty && deals.isEmpty)
+          Padding(padding: const EdgeInsets.all(24), child: Text(tr('বর্তমানে কোনো অফার পাওয়া যায়নি', 'No offers are available right now'), style: const TextStyle(color: cream))),
+        ..._offerSliders.map((slide) => Padding(padding: const EdgeInsets.only(bottom: 12), child: AspectRatio(aspectRatio: 16 / 7, child: _offerSliderCard(slide)))),
+        ...deals.map((p) => Card(
+              color: panel,
+              child: ListTile(
+                leading: SizedBox(width: 52, height: 52, child: ProductImage(url: p.image, fit: BoxFit.cover)),
+                title: Text(p.name, style: const TextStyle(color: cream)),
+                subtitle: Text('৳${p.price.toStringAsFixed(0)} • ৳${p.oldPrice.toStringAsFixed(0)}', style: const TextStyle(color: gold)),
+                onTap: () => openDetails(p),
+              ),
+            )),
+        const ShopFooter(),
+      ]),
+    );
   }
 
-  void openDetails(Product p) => Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailsPage(
-    product: p, allProducts: _products, isFavorite: widget.wishlist.contains(p.id),
-    onWishlist: () => widget.onWishlist(p), onAdd: widget.onAdd, onBuyNow: widget.onBuyNow, onOpenProduct: openDetails,
-  )));
+  void openDetails(Product p) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProductDetailsPage(
+            product: p,
+            allProducts: _products,
+            isFavorite: widget.wishlist.contains(p.id),
+            onWishlist: () => widget.onWishlist(p),
+            onAdd: widget.onAdd,
+            onBuyNow: widget.onBuyNow,
+            onOpenProduct: openDetails,
+          ),
+        ),
+      );
 
   Widget cartPage() {
-    if (widget.cart.isEmpty) return EmptyPage(icon: Icons.shopping_cart_outlined, title: tr('আপনার কার্ট খালি', 'Your cart is empty'), subtitle: tr('কার্টে পণ্য যোগ করলে এখানে দেখতে পাবেন।', 'Add products to your cart to see them here.'));
+    if (widget.cart.isEmpty) {
+      return EmptyPage(
+        icon: Icons.shopping_cart_outlined,
+        title: tr('আপনার কার্ট খালি', 'Your cart is empty'),
+        subtitle: tr('কার্টে পণ্য যোগ করলে এখানে দেখতে পাবেন।', 'Add products to your cart to see them here.'),
+      );
+    }
     final total = widget.cart.fold<double>(0, (s, e) => s + e.product.price * e.quantity);
     return ListView(padding: const EdgeInsets.all(15), children: [
       SectionTitle(tr('শপিং কার্ট', 'Shopping Cart')),
@@ -1542,7 +2344,11 @@ class _StorePageState extends State<StorePage> {
     ]);
   }
 
-  Widget ordersPage() => OrdersPage(orders: widget.orders, showAppBar: false);
+  Widget ordersPage() => OrdersPage(
+        orders: widget.orders,
+        showAppBar: false,
+        onAdvanceStep: widget.onAdvanceOrderStep,
+      );
 }
 
 class _LuxuryCategoryCard extends StatelessWidget {
@@ -1551,38 +2357,54 @@ class _LuxuryCategoryCard extends StatelessWidget {
   const _LuxuryCategoryCard({required this.node, required this.onTap});
   @override
   Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(19),
-    child: Ink(
-      decoration: BoxDecoration(
-        color: const Color(0xFF171717),
+        onTap: onTap,
         borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: gold.withValues(alpha: .55)),
-        boxShadow: [BoxShadow(color: gold.withValues(alpha: .07), blurRadius: 14, spreadRadius: 1)],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(child: ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(18)), child: node.image.startsWith('http')
-          ? Image.network(node.image, fit: BoxFit.cover, errorBuilder: (_,__,___) => _categoryArtwork(node.name))
-          : _categoryArtwork(node.name))),
-        Padding(padding: const EdgeInsets.fromLTRB(10, 10, 8, 10), child: Row(children: [
-          Expanded(child: Text(node.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontSize: 12, fontWeight: FontWeight.w700))),
-          const Icon(Icons.arrow_forward_ios_rounded, color: gold, size: 12),
-        ])),
-      ]),
-    ),
-  );
+        child: Ink(
+          decoration: BoxDecoration(
+            color: const Color(0xFF171717),
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(color: gold.withValues(alpha: .55)),
+            boxShadow: [BoxShadow(color: gold.withValues(alpha: .07), blurRadius: 14, spreadRadius: 1)],
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                child: node.image.startsWith('http')
+                    ? Image.network(node.image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _categoryArtwork(node.name))
+                    : _categoryArtwork(node.name),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
+              child: Row(children: [
+                Expanded(child: Text(node.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontSize: 12, fontWeight: FontWeight.w700))),
+                const Icon(Icons.arrow_forward_ios_rounded, color: gold, size: 12),
+              ]),
+            ),
+          ]),
+        ),
+      );
 }
 
 Widget _categoryArtwork(String name) {
   final value = name.toLowerCase();
   IconData icon = Icons.category_rounded;
-  if (value.contains('fashion') || value.contains('cloth') || value.contains('wear')) icon = Icons.checkroom_rounded;
-  else if (value.contains('elect') || value.contains('computer') || value.contains('phone')) icon = Icons.devices_rounded;
-  else if (value.contains('home') || value.contains('kitchen')) icon = Icons.chair_rounded;
-  else if (value.contains('beauty') || value.contains('health')) icon = Icons.spa_rounded;
-  else if (value.contains('auto') || value.contains('motor')) icon = Icons.directions_car_filled_rounded;
-  else if (value.contains('baby') || value.contains('mother')) icon = Icons.child_friendly_rounded;
-  else if (value.contains('sport') || value.contains('outdoor')) icon = Icons.sports_soccer_rounded;
+  if (value.contains('fashion') || value.contains('cloth') || value.contains('wear')) {
+    icon = Icons.checkroom_rounded;
+  } else if (value.contains('elect') || value.contains('computer') || value.contains('phone')) {
+    icon = Icons.devices_rounded;
+  } else if (value.contains('home') || value.contains('kitchen')) {
+    icon = Icons.chair_rounded;
+  } else if (value.contains('beauty') || value.contains('health')) {
+    icon = Icons.spa_rounded;
+  } else if (value.contains('auto') || value.contains('motor')) {
+    icon = Icons.directions_car_filled_rounded;
+  } else if (value.contains('baby') || value.contains('mother')) {
+    icon = Icons.child_friendly_rounded;
+  } else if (value.contains('sport') || value.contains('outdoor')) {
+    icon = Icons.sports_soccer_rounded;
+  }
   return Container(color: const Color(0xFF211C10), alignment: Alignment.center, child: Icon(icon, color: lightGold, size: 48));
 }
 
@@ -1592,27 +2414,50 @@ class CategoryBrowserPage extends StatelessWidget {
   const CategoryBrowserPage({super.key, required this.root, required this.onSelect});
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: black,
-    appBar: AppBar(title: Text(root.name, style: const TextStyle(color: lightGold, fontWeight: FontWeight.w700)), iconTheme: const IconThemeData(color: gold)),
-    body: ListView(padding: const EdgeInsets.all(14), children: [
-      Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(colors: [Color(0xFF302712), panel]), border: Border.all(color: gold.withValues(alpha: .45))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(root.name, style: const TextStyle(color: lightGold, fontSize: 20, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 5),
-        Text('${root.children.length} ${tr('টি বিভাগ', 'subcategories')}', style: const TextStyle(color: cream, fontSize: 12)),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(onPressed: () => onSelect(root), icon: const Icon(Icons.grid_view_rounded), label: Text(tr('এই ক্যাটাগরির সব পণ্য', 'View all in this category')), style: OutlinedButton.styleFrom(foregroundColor: lightGold, side: const BorderSide(color: gold))),
-      ])),
-      const SizedBox(height: 16),
-      if (root.children.isEmpty) Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(tr('এই ক্যাটাগরিতে সাবক্যাটাগরি নেই', 'No subcategories in this section'), style: const TextStyle(color: cream))))
-      else GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: root.children.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .94, crossAxisSpacing: 12, mainAxisSpacing: 12), itemBuilder: (_, i) {
-        final sub = root.children[i];
-        return _LuxuryCategoryCard(node: sub, onTap: () {
-          if (sub.children.isEmpty) { onSelect(sub); return; }
-          Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryBrowserPage(root: sub, onSelect: onSelect)));
-        });
-      }),
-    ]),
-  );
+        backgroundColor: black,
+        appBar: AppBar(title: Text(root.name, style: const TextStyle(color: lightGold, fontWeight: FontWeight.w700)), iconTheme: const IconThemeData(color: gold)),
+        body: ListView(padding: const EdgeInsets.all(14), children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: const LinearGradient(colors: [Color(0xFF302712), panel]), border: Border.all(color: gold.withValues(alpha: .45))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(root.name, style: const TextStyle(color: lightGold, fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              Text('${root.children.length} ${tr('টি বিভাগ', 'subcategories')}', style: const TextStyle(color: cream, fontSize: 12)),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => onSelect(root),
+                icon: const Icon(Icons.grid_view_rounded),
+                label: Text(tr('এই ক্যাটাগরির সব পণ্য', 'View all in this category')),
+                style: OutlinedButton.styleFrom(foregroundColor: lightGold, side: const BorderSide(color: gold)),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 16),
+          if (root.children.isEmpty)
+            Center(child: Padding(padding: const EdgeInsets.all(30), child: Text(tr('এই ক্যাটাগরিতে সাবক্যাটাগরি নেই', 'No subcategories in this section'), style: const TextStyle(color: cream))))
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: root.children.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .94, crossAxisSpacing: 12, mainAxisSpacing: 12),
+              itemBuilder: (_, i) {
+                final sub = root.children[i];
+                return _LuxuryCategoryCard(
+                  node: sub,
+                  onTap: () {
+                    if (sub.children.isEmpty) {
+                      onSelect(sub);
+                      return;
+                    }
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryBrowserPage(root: sub, onSelect: onSelect)));
+                  },
+                );
+              },
+            ),
+        ]),
+      );
 }
 
 class WishlistPage extends StatelessWidget {
@@ -1646,7 +2491,20 @@ class ProfilePage extends StatelessWidget {
   final Future<bool> Function() onLogin;
   final VoidCallback onLogout;
   final Future<void> Function(bool) onSetLanguage;
-  const ProfilePage({super.key, required this.loggedIn, required this.name, required this.email, required this.phone, required this.orders, required this.onLogin, required this.onLogout, required this.onSetLanguage});
+  final void Function(String orderId)? onAdvanceOrderStep;
+
+  const ProfilePage({
+    super.key,
+    required this.loggedIn,
+    required this.name,
+    required this.email,
+    required this.phone,
+    required this.orders,
+    required this.onLogin,
+    required this.onLogout,
+    required this.onSetLanguage,
+    this.onAdvanceOrderStep,
+  });
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -1656,8 +2514,15 @@ class ProfilePage extends StatelessWidget {
           Center(child: Text(loggedIn ? name : tr('অতিথি', 'Welcome Guest'), style: const TextStyle(color: gold, fontSize: 22))),
           if (loggedIn) ...[
             ListTile(leading: const Icon(Icons.email_outlined, color: gold), title: Text(email), subtitle: Text(phone)),
-            ListTile(leading: const Icon(Icons.receipt_long, color: gold), title: Text(tr('আমার অর্ডার', 'My Orders')), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrdersPage(orders: orders)))),
-            goldButton(tr('লগআউট', 'Logout'), () { onLogout(); Navigator.pop(context); }),
+            ListTile(
+              leading: const Icon(Icons.receipt_long, color: gold),
+              title: Text(tr('আমার অর্ডার', 'My Orders')),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrdersPage(orders: orders, onAdvanceStep: onAdvanceOrderStep))),
+            ),
+            goldButton(tr('লগআউট', 'Logout'), () {
+              onLogout();
+              Navigator.pop(context);
+            }),
           ] else
             goldButton(tr('লগইন / রেজিস্ট্রেশন', 'Login / Register'), () => onLogin()),
           ListTile(
@@ -1670,8 +2535,22 @@ class ProfilePage extends StatelessWidget {
                 backgroundColor: panel,
                 title: Text(tr('ভাষা নির্বাচন', 'Choose Language')),
                 content: Column(mainAxisSize: MainAxisSize.min, children: [
-                  ListTile(title: const Text('বাংলা'), onTap: () { onSetLanguage(true); Navigator.pop(ctx); Navigator.pop(context); }),
-                  ListTile(title: const Text('English'), onTap: () { onSetLanguage(false); Navigator.pop(ctx); Navigator.pop(context); }),
+                  ListTile(
+                    title: const Text('বাংলা'),
+                    onTap: () {
+                      onSetLanguage(true);
+                      Navigator.pop(ctx);
+                      Navigator.pop(context);
+                    },
+                  ),
+                  ListTile(
+                    title: const Text('English'),
+                    onTap: () {
+                      onSetLanguage(false);
+                      Navigator.pop(ctx);
+                      Navigator.pop(context);
+                    },
+                  ),
                 ]),
               ),
             ),
@@ -1685,14 +2564,17 @@ class ProfilePage extends StatelessWidget {
 class ShopFooter extends StatelessWidget {
   const ShopFooter({super.key});
   Widget section(String bn, String en, List<String> items) => ExpansionTile(
-        tilePadding: EdgeInsets.zero, collapsedIconColor: gold, iconColor: gold,
+        tilePadding: EdgeInsets.zero,
+        collapsedIconColor: gold,
+        iconColor: gold,
         title: Text(tr(bn, en), style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
         children: items.map((v) => ListTile(dense: true, contentPadding: const EdgeInsets.only(left: 12), title: Text(v.split('|')[isBangla.value ? 0 : 1], style: const TextStyle(fontSize: 12, color: Colors.white70)))).toList(),
       );
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(top: 18), padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.only(top: 18),
+        padding: const EdgeInsets.all(16),
         decoration: const BoxDecoration(color: black, border: Border(top: BorderSide(color: gold, width: 1))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Your Choices', style: TextStyle(color: gold, fontSize: 22, fontWeight: FontWeight.bold)),
@@ -1719,20 +2601,26 @@ class ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: onTap, borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
         child: Container(
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: gold.withValues(alpha: .3))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: Stack(children: [
-              Positioned.fill(child: ProductImage(url: product.image, fit: BoxFit.contain)),
-              Positioned(right: 3, top: 3, child: IconButton(onPressed: onFavorite, icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border, color: gold))),
-              Positioned(left: 8, top: 8, child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: black, borderRadius: BorderRadius.circular(6)), child: Text(product.stock > 0 ? 'In Stock' : 'Sold Out', style: const TextStyle(fontSize: 10, color: lightGold)))),
-            ])),
+            Expanded(
+              child: Stack(children: [
+                Positioned.fill(child: ProductImage(url: product.image, fit: BoxFit.contain)),
+                Positioned(right: 3, top: 3, child: IconButton(onPressed: onFavorite, icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border, color: gold))),
+                Positioned(left: 8, top: 8, child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: black, borderRadius: BorderRadius.circular(6)), child: Text(product.stock > 0 ? 'In Stock' : 'Sold Out', style: const TextStyle(fontSize: 10, color: lightGold)))),
+              ]),
+            ),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold))),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), child: Row(children: [
-              Text('৳${product.price.toStringAsFixed(0)}', style: const TextStyle(color: gold, fontSize: 16)),
-              if (product.oldPrice > product.price) ...[const SizedBox(width: 7), Text('৳${product.oldPrice.toStringAsFixed(0)}', style: const TextStyle(color: Colors.grey, decoration: TextDecoration.lineThrough))],
-            ])),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Row(children: [
+                Text('৳${product.price.toStringAsFixed(0)}', style: const TextStyle(color: gold, fontSize: 16)),
+                if (product.oldPrice > product.price) ...[const SizedBox(width: 7), Text('৳${product.oldPrice.toStringAsFixed(0)}', style: const TextStyle(color: Colors.grey, decoration: TextDecoration.lineThrough))],
+              ]),
+            ),
             Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), child: OutlinedButton(onPressed: product.stock > 0 ? onAdd : null, style: OutlinedButton.styleFrom(foregroundColor: gold, side: const BorderSide(color: gold)), child: const Text('ADD TO CART'))),
           ]),
         ),
@@ -1748,12 +2636,18 @@ class ProductDetailsPage extends StatefulWidget {
   final Function(Product) onOpenProduct;
 
   const ProductDetailsPage({
-    super.key, required this.product, required this.allProducts,
-    required this.isFavorite, required this.onWishlist, required this.onAdd,
-    required this.onBuyNow, required this.onOpenProduct,
+    super.key,
+    required this.product,
+    required this.allProducts,
+    required this.isFavorite,
+    required this.onWishlist,
+    required this.onAdd,
+    required this.onBuyNow,
+    required this.onOpenProduct,
   });
 
-  @override State<ProductDetailsPage> createState() => _ProductDetailsPageState();
+  @override
+  State<ProductDetailsPage> createState() => _ProductDetailsPageState();
 }
 
 class _ProductDetailsPageState extends State<ProductDetailsPage> {
@@ -1784,9 +2678,9 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   bool _canPurchase() {
     if (_isAliExpress) return true;
     if (_loadingShipping || _selectedShippingMethod == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        tr('অর্ডারের আগে API থেকে একটি শিপিং মেথড নির্বাচন করুন।', 'Please load and select a shipping method before ordering.'),
-      )));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('অর্ডারের আগে API থেকে একটি শিপিং মেথড নির্বাচন করুন।', 'Please load and select a shipping method before ordering.')),
+      ));
       return false;
     }
     return true;
@@ -1803,9 +2697,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
       widget.onBuyNow(p, details, quantity);
     } else {
       widget.onAdd(p, details, quantity);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        tr('কার্টে যোগ করা হয়েছে ($quantityটি)', 'Added $quantity item(s) to cart'),
-      )));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('কার্টে যোগ করা হয়েছে ($quantityটি)', 'Added $quantity item(s) to cart'))));
     }
   }
 
@@ -1827,10 +2719,18 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   Future<void> _loadShipping() async {
     final requestNumber = ++_shippingRequestNumber;
     if (_isAliExpress) {
-      setState(() { _loadingShipping = false; _shippingError = null; _shippingResult = null; _selectedShippingIndex = -1; });
+      setState(() {
+        _loadingShipping = false;
+        _shippingError = null;
+        _shippingResult = null;
+        _selectedShippingIndex = -1;
+      });
       return;
     }
-    setState(() { _loadingShipping = true; _shippingError = null; });
+    setState(() {
+      _loadingShipping = true;
+      _shippingError = null;
+    });
     try {
       final result = await ShippingApiService.fetch(productId: widget.product.id, quantity: quantity, productSource: widget.product.source);
       if (!mounted || requestNumber != _shippingRequestNumber) return;
@@ -1861,7 +2761,9 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
         const SizedBox(height: 6),
         Text(
           link.isEmpty ? tr('এই পণ্যের Affiliate Link API থেকে পাওয়া যায়নি।', 'Affiliate link is not available for this product.') : link,
-          maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 10),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white70, fontSize: 10),
         ),
         if (link.isNotEmpty) ...[
           const SizedBox(height: 8),
@@ -1871,9 +2773,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: link));
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-                    tr('Affiliate Link কপি হয়েছে। ব্রাউজারে পেস্ট করে অর্ডার সম্পন্ন করুন।', 'Affiliate link copied. Paste it in your browser to complete the purchase.'),
-                  )));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Affiliate Link কপি হয়েছে। ব্রাউজারে পেস্ট করে অর্ডার সম্পন্ন করুন।', 'Affiliate link copied. Paste it in your browser to complete the purchase.'))));
                 }
               },
               icon: const Icon(Icons.copy, size: 16),
@@ -1882,11 +2782,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             ),
           ),
         ],
-        const SizedBox(height: 4),
-        Text(
-          tr('AliExpress-এ অর্ডার সম্পন্ন হবে। এই পণ্যের জন্য অ্যাপের Dhaka Delivery বা CJ Shipping দেখানো হবে না।', 'Purchase is completed on AliExpress. Dhaka delivery and CJ shipping options do not apply to this item.'),
-          style: const TextStyle(color: Colors.white54, fontSize: 10),
-        ),
       ]),
     );
   }
@@ -1913,11 +2808,12 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
           child: Row(children: [
             Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? gold : Colors.white54, size: 17),
             const SizedBox(width: 7),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(method.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontSize: 12, fontWeight: FontWeight.w600)),
-              if (method.deliveryTime.isNotEmpty)
-                Text('${tr('ডেলিভারি সময়', 'Delivery time')}: ${method.deliveryTime}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
-            ])),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(method.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontSize: 12, fontWeight: FontWeight.w600)),
+                if (method.deliveryTime.isNotEmpty) Text('${tr('ডেলিভারি সময়', 'Delivery time')}: ${method.deliveryTime}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
+              ]),
+            ),
             const SizedBox(width: 6),
             Text(method.fee <= 0 ? tr('ফ্রি', 'Free') : '৳${method.fee.toStringAsFixed(0)}', style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
           ]),
@@ -1942,17 +2838,19 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
             tooltip: tr('আবার চেষ্টা করুন', 'Refresh'),
           ),
         ]),
-        if (_loadingShipping)
-          const Padding(padding: EdgeInsets.all(7), child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: gold, strokeWidth: 2)))),
+        if (_loadingShipping) const Padding(padding: EdgeInsets.all(7), child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: gold, strokeWidth: 2)))),
         if (!_loadingShipping && _shippingError != null) ...[
           Text(_shippingError!, style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
           TextButton(onPressed: _loadShipping, child: Text(tr('আবার চেষ্টা করুন', 'Try again'))),
         ],
         if (!_loadingShipping && _shippingError == null && !hasMethods)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Text(
-            _shippingResult?.message.isNotEmpty == true ? _shippingResult!.message : tr('এই পণ্যের শিপিং তথ্য এখন API থেকে পাওয়া যাচ্ছে না।', 'Shipping information is not currently available from the API.'),
-            style: const TextStyle(color: Colors.white70, fontSize: 11),
-          )),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Text(
+              _shippingResult?.message.isNotEmpty == true ? _shippingResult!.message : tr('এই পণ্যের শিপিং তথ্য এখন API থেকে পাওয়া যাচ্ছে না।', 'Shipping information is not currently available from the API.'),
+              style: const TextStyle(color: Colors.white70, fontSize: 11),
+            ),
+          ),
         if (hasMethods) ...[
           if (selectedIndex >= 0) methodTile(selectedIndex, compact: true),
           if (selectedIndex < 0 || methods.length > 1)
@@ -1968,29 +2866,11 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                 ),
               ),
             ),
-          if (_showAllShippingMethods || selectedIndex < 0)
-            ...List.generate(methods.length, (i) => i).where((i) => i != selectedIndex).map((i) => methodTile(i)),
-          if (_shippingResult != null)
-            Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('বাংলাদেশে ডেলিভারি', 'Delivery in Bangladesh'), style: const TextStyle(color: Colors.white38, fontSize: 9))),
+          if (_showAllShippingMethods || selectedIndex < 0) ...List.generate(methods.length, (i) => i).where((i) => i != selectedIndex).map((i) => methodTile(i)),
         ],
       ]),
     );
   }
-
-  Widget _featurePill(IconData icon, String title, String subtitle) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          decoration: BoxDecoration(color: black, borderRadius: BorderRadius.circular(10), border: Border.all(color: gold.withValues(alpha: .22))),
-          child: Row(children: [
-            Icon(icon, color: gold, size: 16),
-            const SizedBox(width: 5),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontSize: 10, fontWeight: FontWeight.bold)),
-              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white60, fontSize: 9)),
-            ])),
-          ]),
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -2034,7 +2914,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            onPressed: () => setState(() { favorite = !favorite; widget.onWishlist(); }),
+            onPressed: () => setState(() {
+              favorite = !favorite;
+              widget.onWishlist();
+            }),
             icon: Icon(favorite ? Icons.favorite : Icons.favorite_border, color: gold, size: 20),
           ),
         ],
@@ -2050,7 +2933,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                 color: panel,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: gold.withValues(alpha: .28)),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .16), blurRadius: 12, offset: const Offset(0, 4))],
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Stack(children: [
@@ -2071,7 +2953,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                   ),
                   if (discount > 0)
                     Positioned(
-                      left: 10, top: 10,
+                      left: 10,
+                      top: 10,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(10)),
@@ -2085,29 +2968,36 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                     height: 54,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
-                      children: List.generate(images.length, (i) => GestureDetector(
-                        onTap: () {
-                          setState(() { selectedGalleryIndex = i; selectedColorImage = null; });
-                          if (_galleryController.hasClients) {
-                            _galleryController.animateToPage(i, duration: const Duration(milliseconds: 220), curve: Curves.easeInOut);
-                          }
-                        },
-                        child: Container(
-                          width: 52, margin: const EdgeInsets.only(right: 7), padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            color: black,
-                            borderRadius: BorderRadius.circular(7),
-                            border: Border.all(color: selectedColorImage == null && safeIndex == i ? gold : Colors.white24, width: selectedColorImage == null && safeIndex == i ? 1.8 : 1),
+                      children: List.generate(
+                        images.length,
+                        (i) => GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              selectedGalleryIndex = i;
+                              selectedColorImage = null;
+                            });
+                            if (_galleryController.hasClients) {
+                              _galleryController.animateToPage(i, duration: const Duration(milliseconds: 220), curve: Curves.easeInOut);
+                            }
+                          },
+                          child: Container(
+                            width: 52,
+                            margin: const EdgeInsets.only(right: 7),
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              color: black,
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(color: selectedColorImage == null && safeIndex == i ? gold : Colors.white24, width: selectedColorImage == null && safeIndex == i ? 1.8 : 1),
+                            ),
+                            child: ClipRRect(borderRadius: BorderRadius.circular(5), child: ProductImage(url: images[i], fit: BoxFit.cover)),
                           ),
-                          child: ClipRRect(borderRadius: BorderRadius.circular(5), child: ProductImage(url: images[i], fit: BoxFit.cover)),
                         ),
-                      )),
+                      ),
                     ),
                   ),
                 ],
                 SizedBox(height: gap),
                 Text(p.name, style: const TextStyle(color: cream, fontSize: 16, height: 1.2, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 3),
                 const SizedBox(height: 5),
                 Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
                   Text('৳${p.price.toStringAsFixed(0)}', style: const TextStyle(color: lightGold, fontSize: 21, fontWeight: FontWeight.bold)),
@@ -2115,18 +3005,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                   if (discount > 0) Text('$discount% OFF', style: const TextStyle(color: Colors.greenAccent, fontSize: 10.5, fontWeight: FontWeight.bold)),
                 ]),
                 const SizedBox(height: 5),
-                const SizedBox(height: 5),
                 Row(children: [
                   Icon(p.stock > 0 ? Icons.check_circle : Icons.cancel, color: p.stock > 0 ? Colors.green : Colors.redAccent, size: 14),
                   const SizedBox(width: 5),
-                  Text('${tr('স্টক অ্যাভেইলেবিলিটি', 'Stock Availability')}: ', style: const TextStyle(color: cream, fontSize: 11, fontWeight: FontWeight.w600)),
                   Text(p.stock > 0 ? tr('স্টকে আছে', 'In Stock') : tr('স্টক নেই', 'Out of Stock'), style: TextStyle(color: p.stock > 0 ? Colors.green : Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),
-                ]),
-                const SizedBox(height: 5),
-                Row(children: [
-                  const Icon(Icons.star, color: gold, size: 14),
-                  const SizedBox(width: 4),
-                  Text(p.rating > 0 ? '${p.rating.toStringAsFixed(1)} (${p.reviewCount} ${tr('রিভিউ', 'Reviews')})' : tr('রিভিউ নেই', 'No reviews'), style: const TextStyle(color: lightGold, fontSize: 10.5)),
                 ]),
                 if (colors.isNotEmpty) ...[
                   SizedBox(height: gap),
@@ -2140,13 +3022,17 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                         final selected = variation == colorName;
                         final thumb = p.variationImages[colorName]!;
                         return GestureDetector(
-                          onTap: () => setState(() { variation = colorName; selectedColorImage = thumb; }),
+                          onTap: () => setState(() {
+                            variation = colorName;
+                            selectedColorImage = thumb;
+                          }),
                           child: Container(
-                            width: 48, margin: const EdgeInsets.only(right: 6), padding: const EdgeInsets.all(2),
+                            width: 48,
+                            margin: const EdgeInsets.only(right: 6),
+                            padding: const EdgeInsets.all(2),
                             decoration: BoxDecoration(color: black, borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? gold : Colors.white24, width: selected ? 1.5 : 0.8)),
                             child: Column(children: [
                               Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(4), child: ProductImage(url: thumb, fit: BoxFit.cover))),
-                              const SizedBox(height: 1),
                               Text(colorName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? lightGold : cream, fontSize: 7.5)),
                             ]),
                           ),
@@ -2167,17 +3053,29 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                 Row(children: [
                   Text(tr('পরিমাণ', 'Quantity'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)),
                   const Spacer(),
-                  IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 34, height: 34), padding: EdgeInsets.zero, onPressed: quantity > 1 ? () { setState(() => quantity--); _loadShipping(); } : null, icon: const Icon(Icons.remove_circle_outline, color: gold, size: 21)),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text('$quantity', style: const TextStyle(color: cream, fontSize: 14, fontWeight: FontWeight.bold))),
-                  IconButton(visualDensity: VisualDensity.compact, constraints: const BoxConstraints.tightFor(width: 34, height: 34), padding: EdgeInsets.zero, onPressed: quantity < p.stock ? () { setState(() => quantity++); _loadShipping(); } : null, icon: const Icon(Icons.add_circle_outline, color: gold, size: 21)),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: quantity > 1
+                        ? () {
+                            setState(() => quantity--);
+                            _loadShipping();
+                          }
+                        : null,
+                    icon: const Icon(Icons.remove_circle_outline, color: gold, size: 21),
+                  ),
+                  Text('$quantity', style: const TextStyle(color: cream, fontSize: 14, fontWeight: FontWeight.bold)),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: quantity < p.stock
+                        ? () {
+                            setState(() => quantity++);
+                            _loadShipping();
+                          }
+                        : null,
+                    icon: const Icon(Icons.add_circle_outline, color: gold, size: 21),
+                  ),
                 ]),
                 SizedBox(height: gap),
-                Row(children: [
-                  const Icon(Icons.local_shipping_outlined, color: gold, size: 15),
-                  const SizedBox(width: 5),
-                  Text(tr('Estimated Delivery', 'Estimated Delivery'), style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.bold)),
-                ]),
-                const SizedBox(height: 4),
                 if (_isAliExpress) _affiliatePanel() else _shippingPanel(),
                 SizedBox(height: gap),
                 Row(children: [
@@ -2202,41 +3100,28 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                   }),
                 ),
                 const SizedBox(height: 8),
-                if (selectedTabIndex == 0) ...[
-                  Text(p.description.isEmpty ? tr('বিবরণ পাওয়া যায়নি', 'No description available') : p.description, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.35)),
-                  if (p.description.length > 140)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () => showModalBottomSheet(context: context, backgroundColor: panel, isScrollControlled: true, builder: (_) => SafeArea(child: Padding(padding: const EdgeInsets.all(18), child: SingleChildScrollView(child: Text(p.description, style: const TextStyle(color: cream, height: 1.45)))))),
-                        child: Text(tr('আরও দেখুন', 'View More'), style: const TextStyle(color: lightGold, fontSize: 11)),
-                      ),
-                    ),
-                  const SizedBox(height: 10),
-                  Text(tr('প্রোডাক্ট ফিচারস', 'Product Features'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 5),
-                  Text('${tr('ক্যাটাগরি', 'Category')}: ${p.category}${p.subcategory.isNotEmpty ? ' > ${p.subcategory}' : ''}', style: const TextStyle(color: cream, fontSize: 11)),
-                ] else ...[
+                if (selectedTabIndex == 0)
+                  Text(p.description.isEmpty ? tr('বিবরণ পাওয়া যায়নি', 'No description available') : p.description, style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.35))
+                else
                   Text(p.rating > 0 ? '★ ${p.rating.toStringAsFixed(1)} (${p.reviewCount} ${tr('রিভিউ', 'Reviews')})' : tr('এখনও কোনো রিভিউ নেই', 'No reviews yet'), style: const TextStyle(color: lightGold, fontSize: 11.5)),
-                ],
                 if (related.isNotEmpty) ...[
                   SizedBox(height: gap + 2),
                   Text(tr('সম্পর্কিত পণ্য', 'Related Products'), style: const TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.bold)),
                   ...related.take(4).map((x) => ListTile(
-                    dense: true, contentPadding: EdgeInsets.zero,
-                    leading: SizedBox(width: 42, height: 42, child: ProductImage(url: x.image, fit: BoxFit.cover)),
-                    title: Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontSize: 11)),
-                    subtitle: Text('৳${x.price.toStringAsFixed(0)}', style: const TextStyle(color: gold, fontSize: 10)),
-                    trailing: const Icon(Icons.arrow_forward_ios, color: gold, size: 13),
-                    onTap: () => widget.onOpenProduct(x),
-                  )),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: SizedBox(width: 42, height: 42, child: ProductImage(url: x.image, fit: BoxFit.cover)),
+                        title: Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: cream, fontSize: 11)),
+                        subtitle: Text('৳${x.price.toStringAsFixed(0)}', style: const TextStyle(color: gold, fontSize: 10)),
+                        trailing: const Icon(Icons.arrow_forward_ios, color: gold, size: 13),
+                        onTap: () => widget.onOpenProduct(x),
+                      )),
                 ],
               ]),
             ),
           ],
         );
       }),
-
     );
   }
 }
@@ -2244,7 +3129,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
 class AuthPage extends StatefulWidget {
   final Function(String, String, String) onSuccess;
   const AuthPage({super.key, required this.onSuccess});
-  @override State<AuthPage> createState() => _AuthPageState();
+  @override
+  State<AuthPage> createState() => _AuthPageState();
 }
 
 class _AuthPageState extends State<AuthPage> {
@@ -2267,10 +3153,15 @@ class _AuthPageState extends State<AuthPage> {
   Widget field(TextEditingController controller, String label, IconData icon, {bool secret = false, Widget? suffix, TextInputType? keyboardType}) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
-          controller: controller, obscureText: secret, keyboardType: keyboardType,
+          controller: controller,
+          obscureText: secret,
+          keyboardType: keyboardType,
           decoration: InputDecoration(
-            labelText: label, prefixIcon: Icon(icon, color: gold), suffixIcon: suffix,
-            filled: true, fillColor: black,
+            labelText: label,
+            prefixIcon: Icon(icon, color: gold),
+            suffixIcon: suffix,
+            filled: true,
+            fillColor: black,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: gold.withValues(alpha: .35))),
           ),
@@ -2280,8 +3171,14 @@ class _AuthPageState extends State<AuthPage> {
   Future<void> login() async {
     final value = identifier.text.trim();
     final pass = password.text;
-    if (value.isEmpty || pass.isEmpty) { message('ইমেইল অথবা মোবাইল নম্বর এবং পাসওয়ার্ড লিখুন।'); return; }
-    if (!value.contains('@') && !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(value)) { message('মোবাইল নম্বর country code-সহ লিখুন। উদাহরণ: +9665XXXXXXXX'); return; }
+    if (value.isEmpty || pass.isEmpty) {
+      message('ইমেইল অথবা মোবাইল নম্বর এবং পাসওয়ার্ড লিখুন।');
+      return;
+    }
+    if (!value.contains('@') && !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(value)) {
+      message('মোবাইল নম্বর country code-সহ লিখুন। উদাহরণ: +9665XXXXXXXX');
+      return;
+    }
     setState(() => busy = true);
     try {
       final user = await AuthApiService.login(value, pass);
@@ -2298,11 +3195,26 @@ class _AuthPageState extends State<AuthPage> {
 
   Future<void> startRegistration() async {
     final n = name.text.trim(), e = email.text.trim().toLowerCase(), p = phone.text.trim(), pass = password.text, confirm = confirmController.text;
-    if (n.isEmpty || e.isEmpty || p.isEmpty || pass.isEmpty || confirm.isEmpty) { message('নাম, ইমেইল, মোবাইল নম্বর ও পাসওয়ার্ড—সব ঘর পূরণ করুন।'); return; }
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) { message('সঠিক ইমেইল লিখুন।'); return; }
-    if (!RegExp(r'^\+?[1-9]\d{7,14}$').hasMatch(p)) { message('সঠিক মোবাইল নম্বর country code-সহ লিখুন। উদাহরণ: +9665XXXXXXXX'); return; }
-    if (pass.length < 8) { message('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।'); return; }
-    if (pass != confirm) { message('দুটি পাসওয়ার্ড মিলছে না।'); return; }
+    if (n.isEmpty || e.isEmpty || p.isEmpty || pass.isEmpty || confirm.isEmpty) {
+      message('নাম, ইমেইল, মোবাইল নম্বর ও পাসওয়ার্ড—সব ঘর পূরণ করুন।');
+      return;
+    }
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) {
+      message('সঠিক ইমেইল লিখুন।');
+      return;
+    }
+    if (!RegExp(r'^\+?[1-9]\d{7,14}$').hasMatch(p)) {
+      message('সঠিক মোবাইল নম্বর country code-সহ লিখুন। উদাহরণ: +9665XXXXXXXX');
+      return;
+    }
+    if (pass.length < 8) {
+      message('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।');
+      return;
+    }
+    if (pass != confirm) {
+      message('দুটি পাসওয়ার্ড মিলছে না।');
+      return;
+    }
     setState(() => busy = true);
     try {
       final user = await AuthApiService.register(name: n, email: e, phone: p, password: pass);
@@ -2317,7 +3229,12 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   void dispose() {
-    identifier.dispose(); password.dispose(); name.dispose(); email.dispose(); phone.dispose(); confirmController.dispose();
+    identifier.dispose();
+    password.dispose();
+    name.dispose();
+    email.dispose();
+    phone.dispose();
+    confirmController.dispose();
     super.dispose();
   }
 
@@ -2333,7 +3250,9 @@ class _AuthPageState extends State<AuthPage> {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 280),
               child: Container(
-                key: ValueKey(mode), width: 520, padding: const EdgeInsets.all(22),
+                key: ValueKey(mode),
+                width: 520,
+                padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22), border: Border.all(color: gold.withValues(alpha: .55))),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   const Icon(Icons.workspace_premium, color: gold, size: 58),
@@ -2351,14 +3270,11 @@ class _AuthPageState extends State<AuthPage> {
                   ] else if (mode == 'login') ...[
                     field(identifier, 'Email Address or Mobile Number', Icons.person_outline, keyboardType: TextInputType.emailAddress),
                     field(password, 'Password', Icons.lock_outline, secret: obscure, suffix: IconButton(onPressed: () => setState(() => obscure = !obscure), icon: Icon(obscure ? Icons.visibility : Icons.visibility_off, color: gold))),
-                    Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => message('Password reset is not connected in this app version. Please use Forgot Password on the website.'), child: const Text('Forgot Password?', style: TextStyle(color: lightGold)))),
                     goldButton(busy ? 'PLEASE WAIT...' : 'SIGN IN', busy ? null : login),
                     const SizedBox(height: 8),
                     TextButton(onPressed: busy ? null : () => setState(() => mode = 'register'), child: const Text('CREATE A NEW ACCOUNT', style: TextStyle(color: lightGold, fontWeight: FontWeight.bold))),
                   ] else ...[
                     field(name, 'Full Name', Icons.person_outline),
-                    const Text('Create your account with both email and mobile number. OTP verification is disabled.', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                    const SizedBox(height: 8),
                     field(email, 'Email Address', Icons.email_outlined, keyboardType: TextInputType.emailAddress),
                     field(phone, 'Mobile Number (+country code)', Icons.phone_outlined, keyboardType: TextInputType.phone),
                     field(password, 'Password', Icons.lock_outline, secret: obscure),
@@ -2367,8 +3283,6 @@ class _AuthPageState extends State<AuthPage> {
                     goldButton(busy ? 'PLEASE WAIT...' : 'CREATE ACCOUNT', busy ? null : startRegistration),
                     TextButton(onPressed: busy ? null : () => setState(() => mode = 'login'), child: const Text('ALREADY HAVE AN ACCOUNT? SIGN IN', style: TextStyle(color: lightGold))),
                   ],
-                  const SizedBox(height: 12),
-                  const Text('Secure connection to yourchoices.shop', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey, fontSize: 10)),
                   if (mode != 'options') TextButton(onPressed: busy ? null : () => setState(() => mode = 'options'), child: const Text('BACK', style: TextStyle(color: lightGold))),
                 ]),
               ),
@@ -2387,8 +3301,18 @@ class CheckoutPage extends StatefulWidget {
   final String initialAddress;
   final Function(String) onSaveAddress;
   final Function(String, String, double, String, String) onPlaceOrder;
-  const CheckoutPage({super.key, required this.items, required this.customerName, required this.customerPhone, required this.addresses, required this.initialAddress, required this.onSaveAddress, required this.onPlaceOrder});
-  @override State<CheckoutPage> createState() => _CheckoutPageState();
+  const CheckoutPage({
+    super.key,
+    required this.items,
+    required this.customerName,
+    required this.customerPhone,
+    required this.addresses,
+    required this.initialAddress,
+    required this.onSaveAddress,
+    required this.onPlaceOrder,
+  });
+  @override
+  State<CheckoutPage> createState() => _CheckoutPageState();
 }
 
 class _CheckoutPageState extends State<CheckoutPage> {
@@ -2425,7 +3349,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
   void saveAddress() {
     final a = address.text.trim();
     if (a.isEmpty) return;
-    setState(() { if (!saved.contains(a)) saved.add(a); selected = a; });
+    setState(() {
+      if (!saved.contains(a)) saved.add(a);
+      selected = a;
+    });
     widget.onSaveAddress(a);
   }
 
@@ -2452,7 +3379,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   @override
-  void dispose() { address.dispose(); name.dispose(); phone.dispose(); note.dispose(); super.dispose(); }
+  void dispose() {
+    address.dispose();
+    name.dispose();
+    phone.dispose();
+    note.dispose();
+    super.dispose();
+  }
 
   Widget heading(String t) => Padding(padding: const EdgeInsets.only(bottom: 10, top: 8), child: SectionTitle(t));
 
@@ -2462,12 +3395,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
           padding: const EdgeInsets.all(14),
           child: Column(children: [
             ...widget.items.map((e) => ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: SizedBox(width: 48, height: 48, child: ProductImage(url: e.product.image, fit: BoxFit.cover)),
-              title: Text(e.product.name),
-              subtitle: Text('${e.variation} • Qty: ${e.quantity}'),
-              trailing: Text('৳${(e.product.price * e.quantity).round()}', style: const TextStyle(color: gold)),
-            )),
+                  contentPadding: EdgeInsets.zero,
+                  leading: SizedBox(width: 48, height: 48, child: ProductImage(url: e.product.image, fit: BoxFit.cover)),
+                  title: Text(e.product.name),
+                  subtitle: Text('${e.variation} • Qty: ${e.quantity}'),
+                  trailing: Text('৳${(e.product.price * e.quantity).round()}', style: const TextStyle(color: gold)),
+                )),
             const Divider(color: gold),
             summaryRow('Subtotal', subtotal),
             summaryRow('Delivery', shipping),
@@ -2492,7 +3425,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
           leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => step == 0 ? Navigator.pop(context) : setState(() => step--)),
         ),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          Row(children: [for (int i = 0; i < 3; i++) Expanded(child: Container(height: 4, margin: const EdgeInsets.symmetric(horizontal: 3), decoration: BoxDecoration(color: i <= step ? gold : Colors.white24, borderRadius: BorderRadius.circular(5))))]),
+          Row(children: [
+            for (int i = 0; i < 3; i++) Expanded(child: Container(height: 4, margin: const EdgeInsets.symmetric(horizontal: 3), decoration: BoxDecoration(color: i <= step ? gold : Colors.white24, borderRadius: BorderRadius.circular(5))))
+          ]),
           const SizedBox(height: 16),
           if (step == 0) ...[
             heading('Customer Information'),
@@ -2500,25 +3435,19 @@ class _CheckoutPageState extends State<CheckoutPage> {
             TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile Number *', prefixIcon: Icon(Icons.phone_outlined, color: gold))),
             const SizedBox(height: 14),
             heading('Delivery Address'),
-            if (saved.isNotEmpty) ...saved.map((a) => RadioListTile<String>(value: a, groupValue: selected, activeColor: gold, title: Text(a), onChanged: (v) { setState(() { selected = v ?? ''; address.text = selected; }); })),
+            if (saved.isNotEmpty)
+              ...saved.map((a) => RadioListTile<String>(
+                    value: a,
+                    groupValue: selected,
+                    activeColor: gold,
+                    title: Text(a),
+                    onChanged: (v) => setState(() {
+                      selected = v ?? '';
+                      address.text = selected;
+                    }),
+                  )),
             TextField(controller: address, maxLines: 2, decoration: const InputDecoration(labelText: 'Full Delivery Address *', hintText: 'House, road, area, thana, district', prefixIcon: Icon(Icons.location_on_outlined, color: gold))),
             Align(alignment: Alignment.centerRight, child: TextButton(onPressed: saveAddress, child: const Text('SAVE ADDRESS', style: TextStyle(color: lightGold)))),
-            heading('Customer Note (Optional)'),
-            TextField(controller: note, maxLines: 3, decoration: const InputDecoration(hintText: 'Any special instructions for your order?')),
-            heading('Shipping / Delivery Method'),
-            ...sourceGroups.entries.map((entry) => Card(
-              color: panel,
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(entry.key, style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
-                  ...entry.value.map((item) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Text('${item.product.name}: ${item.shippingMethodName.isEmpty ? 'No method selected' : item.shippingMethodName} • ${item.shippingFee.toStringAsFixed(2)} ${item.shippingCurrency.isEmpty ? 'BDT' : item.shippingCurrency}${item.shippingEta.isEmpty ? '' : ' • ${item.shippingEta}'}', style: const TextStyle(color: cream, fontSize: 12)),
-                  )),
-                ]),
-              ),
-            )),
             heading('Order Summary'),
             summary(),
             const SizedBox(height: 16),
@@ -2539,13 +3468,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const SectionTitle('Customer Details'),
-                  const SizedBox(height: 8),
                   Text('Name: ${name.text}'),
                   Text('Mobile: ${phone.text}'),
                   Text('Address: ${address.text}'),
-                  Text('Note: ${note.text.isEmpty ? 'No note' : note.text}'),
                   const Divider(color: gold),
-                  const SectionTitle('Delivery & Payment'),
                   Text('Delivery: $delivery'),
                   ...sourceGroups.entries.map((entry) => Text('${entry.key}: ৳${entry.value.fold<double>(0, (sum, item) => sum + item.shippingFee).toStringAsFixed(2)}')),
                   Text('Payment: $payment'),
@@ -2555,12 +3481,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
             const SizedBox(height: 16),
             goldButton(submitting ? 'PLEASE WAIT...' : 'CONFIRM YOUR ORDER', submitting ? null : confirm),
           ],
-          const SizedBox(height: 14),
-          const Text(
-            "Shipping fees shown here are carried forward from the selected Product Details methods. Live alternative-method changes at checkout require the server to return each source's available options.",
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey, fontSize: 10),
-          ),
         ]),
       );
 }
@@ -2568,7 +3488,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
 class OrdersPage extends StatelessWidget {
   final List<ShopOrder> orders;
   final bool showAppBar;
-  const OrdersPage({super.key, required this.orders, this.showAppBar = true});
+  final void Function(String orderId)? onAdvanceStep;
+
+  const OrdersPage({super.key, required this.orders, this.showAppBar = true, this.onAdvanceStep});
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -2582,18 +3504,48 @@ class OrdersPage extends StatelessWidget {
                   final order = orders[index];
                   return Card(
                     color: panel,
-                    child: ExpansionTile(
-                      iconColor: gold, collapsedIconColor: gold,
-                      title: Text(order.id, style: const TextStyle(color: gold)),
-                      subtitle: Text('${order.source} • ${order.date} • ${order.status} • ৳${order.total.toStringAsFixed(0)}'),
-                      children: [
-                        ...order.items.map((item) => ListTile(title: Text(item))),
-                        ListTile(leading: const Icon(Icons.location_on, color: gold), title: Text(order.address)),
-                        ListTile(leading: const Icon(Icons.payment, color: gold), title: Text(order.payment)),
-                        ListTile(leading: const Icon(Icons.local_shipping, color: gold), title: Text(order.delivery)),
-                        if (order.note.isNotEmpty) ListTile(leading: const Icon(Icons.note_alt_outlined, color: gold), title: Text(order.note)),
-                        const ListTile(title: Text('Tracking status: Pending')),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            iconColor: gold,
+                            collapsedIconColor: gold,
+                            title: Text(order.id, style: const TextStyle(color: gold)),
+                            subtitle: Text('${order.source} • ${order.date} • ${order.status} • ৳${order.total.toStringAsFixed(0)}'),
+                            children: [
+                              ...order.items.map((item) => ListTile(title: Text(item))),
+                              ListTile(leading: const Icon(Icons.location_on, color: gold), title: Text(order.address)),
+                              ListTile(leading: const Icon(Icons.payment, color: gold), title: Text(order.payment)),
+                              ListTile(leading: const Icon(Icons.local_shipping, color: gold), title: Text(order.delivery)),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          DeliveryBikeTracker(
+                            step: order.trackingStep,
+                            courierName: order.courierName,
+                            eta: order.estimatedDelivery,
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => DeliveryTrackingPage(
+                                  orders: orders,
+                                  initialOrderId: order.id,
+                                  onAdvanceStep: onAdvanceStep,
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.two_wheeler, color: lightGold),
+                            label: Text(tr('বিস্তারিত ট্র্যাকিং দেখুন', 'Open Full Tracking')),
+                            style: OutlinedButton.styleFrom(foregroundColor: lightGold, side: const BorderSide(color: gold)),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 },
@@ -2624,37 +3576,55 @@ class CartTile extends StatelessWidget {
       );
 }
 
-class SupportPage extends StatelessWidget { const SupportPage({super.key}); @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Customer Support')), body: const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Your Choices Support\n\nConnect your WhatsApp Business number, email and support API here.', textAlign: TextAlign.center)))); }
-class AboutPage extends StatelessWidget { const AboutPage({super.key}); @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('About Your Choices')), body: const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Discover quality products at affordable prices with easy ordering and reliable home delivery across Bangladesh.', textAlign: TextAlign.center)))); }
-class AddressInfoPage extends StatelessWidget { const AddressInfoPage({super.key}); @override Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Manage Addresses')), body: const Center(child: Text('Saved addresses are managed during Checkout in this demo.'))); }
+class SupportPage extends StatelessWidget {
+  const SupportPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Customer Support')), body: const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Your Choices Support\n\nConnect your WhatsApp Business number, email and support API here.', textAlign: TextAlign.center))));
+}
+
+class AboutPage extends StatelessWidget {
+  const AboutPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('About Your Choices')), body: const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Discover quality products at affordable prices with easy ordering and reliable home delivery across Bangladesh.', textAlign: TextAlign.center))));
+}
 
 class EmptyPage extends StatelessWidget {
   final IconData icon;
   final String title, subtitle;
   const EmptyPage({super.key, required this.icon, required this.title, required this.subtitle});
-  @override Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(25), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: gold, size: 65), const SizedBox(height: 15), Text(title, style: const TextStyle(color: gold, fontSize: 21, fontWeight: FontWeight.bold)), const SizedBox(height: 8), Text(subtitle, textAlign: TextAlign.center)])));
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(25),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, color: gold, size: 65),
+            const SizedBox(height: 15),
+            Text(title, style: const TextStyle(color: gold, fontSize: 21, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text(subtitle, textAlign: TextAlign.center),
+          ]),
+        ),
+      );
 }
 
-class SectionTitle extends StatelessWidget { final String title; const SectionTitle(this.title, {super.key}); @override Widget build(BuildContext context) => Text(title, style: const TextStyle(color: gold, fontSize: 19, fontWeight: FontWeight.bold)); }
-
-Widget appInput(TextEditingController c, String label, IconData icon, {bool obscure = false, Widget? suffix}) => Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: c, obscureText: obscure,
-        decoration: InputDecoration(
-          labelText: label, prefixIcon: Icon(icon, color: gold), suffixIcon: suffix,
-          filled: true, fillColor: black,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: gold.withValues(alpha: .35))),
-        ),
-      ),
-    );
+class SectionTitle extends StatelessWidget {
+  final String title;
+  const SectionTitle(this.title, {super.key});
+  @override
+  Widget build(BuildContext context) => Text(title, style: const TextStyle(color: gold, fontSize: 19, fontWeight: FontWeight.bold));
+}
 
 Widget goldButton(String label, VoidCallback? onPressed) => SizedBox(
       width: double.infinity,
       child: ElevatedButton(
         onPressed: onPressed,
-        style: ElevatedButton.styleFrom(backgroundColor: gold, foregroundColor: black, disabledBackgroundColor: Colors.grey, padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: gold,
+          foregroundColor: black,
+          disabledBackgroundColor: Colors.grey,
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
         child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
       ),
     );
